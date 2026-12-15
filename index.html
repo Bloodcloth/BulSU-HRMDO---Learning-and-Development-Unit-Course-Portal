@@ -9,8 +9,105 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
+
+  <!-- Dedicated Full-Bleed Landscape Print Styles (Prevents Modal Clipping) -->
+  <style>
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+
+      html, body {
+        width: 297mm !important;
+        height: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* Hide all UI chrome except the certificate modal */
+      body > *:not(#cert-modal) {
+        display: none !important;
+      }
+
+      #cert-modal {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+        overflow: visible !important;
+      }
+
+      #cert-modal > div {
+        max-width: none !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+      }
+
+      /* Hide modal header toolbar & gray backdrop wrapper */
+      #cert-modal-header {
+        display: none !important;
+      }
+
+      #cert-modal-body {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        display: block !important;
+      }
+
+      #certificate-print-area {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 297mm !important;
+        height: 210mm !important;
+        max-width: none !important;
+        aspect-ratio: auto !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+
+      /* Scale typography cleanly for 297mm x 210mm A4 sheet */
+      #cert-student-name {
+        font-size: 28pt !important;
+      }
+      #cert-student-section {
+        font-size: 10.5pt !important;
+      }
+      #cert-citation-line {
+        font-size: 10.5pt !important;
+      }
+      #cert-course-title {
+        font-size: 17pt !important;
+      }
+      #cert-program-subtitle {
+        font-size: 10pt !important;
+      }
+      #cert-footer-meta {
+        font-size: 9.5pt !important;
+      }
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -33,57 +130,65 @@
   <!-- Certificate Preview & Print Modal -->
   <div id="cert-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 my-auto animate-modal-enter">
-      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+      <div id="cert-modal-header" class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="font-bold text-slate-900">Official Certificate of Appreciation</h3>
           <p id="cert-email-status" class="text-xs text-emerald-700 font-medium mt-0.5"></p>
         </div>
         <div class="flex items-center gap-2">
+          <button id="cert-resend-email-btn" onclick="resendCurrentCertEmail()"
+            class="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm">
+            Email Certificate
+          </button>
           <button onclick="window.print()"
-            class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-sm font-medium rounded-lg shadow-sm">
+            class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm">
             Print / Save PDF
           </button>
           <button onclick="closeCertModal()"
-            class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm font-medium rounded-lg">
+            class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium rounded-lg">
             Close
           </button>
         </div>
       </div>
 
-      <div class="p-4 sm:p-6 bg-slate-200 flex justify-center">
-        <div id="certificate-print-area" class="w-full max-w-3xl aspect-[1.414/1] bg-white shadow-xl relative overflow-hidden select-none">
+      <div id="cert-modal-body" class="p-4 sm:p-6 bg-slate-200 flex justify-center">
+        <div id="certificate-print-area" class="w-full max-w-3xl aspect-[1.414/1] bg-white shadow-xl relative overflow-hidden select-none font-['Inter']">
           <img src="december11final.png" alt="BulSU HRMDO Official Certificate Template"
                class="absolute inset-0 w-full h-full object-fill pointer-events-none" />
 
           <div class="absolute inset-x-[10%] top-[44%] bottom-[17%] z-10 flex flex-col items-center justify-center text-center px-3">
+            <!-- Font 1: Playfair Display (Recipient Name) -->
             <div id="cert-student-name"
-                 class="font-cert-name font-bold text-slate-900 border-b-2 border-slate-400/80 pb-1 px-6 max-w-full break-words leading-tight">
+                 class="font-['Playfair_Display'] font-bold text-slate-900 border-b border-slate-400/90 pb-1 px-8 max-w-full break-words leading-tight">
               Trainee Name
             </div>
 
-            <div class="mt-1.5">
-              <span id="cert-student-section"
-                    class="inline-block px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold tracking-wider bg-amber-100/90 text-amber-950 border border-amber-300">
-                SECTION / UNIT: —
-              </span>
-            </div>
+            <!-- Font 2: Inter (Plain Section/Unit without pill/shape) -->
+            <p id="cert-student-section"
+               class="text-[11px] sm:text-xs font-semibold tracking-widest uppercase text-slate-700 mt-1.5">
+              SECTION / UNIT: —
+            </p>
 
-            <p id="cert-citation-line" class="text-[11px] sm:text-xs text-slate-700 mt-2.5 max-w-xl leading-snug">
+            <!-- Font 2: Inter (Citation) -->
+            <p id="cert-citation-line" class="text-[11px] sm:text-xs font-normal text-slate-700 mt-2.5 max-w-xl leading-snug">
               for successfully completing the training module and passing the competency assessment for
             </p>
 
-            <h2 id="cert-course-title" class="text-sm sm:text-xl font-bold text-rose-950 mt-1 leading-snug">
+            <!-- Font 1: Playfair Display (Course / Module Title) -->
+            <h2 id="cert-course-title" class="font-['Playfair_Display'] text-base sm:text-xl font-bold text-rose-950 mt-1 leading-snug">
               Module Title
             </h2>
 
-            <p id="cert-program-subtitle" class="text-[10px] sm:text-xs font-semibold text-slate-700 mt-0.5">
+            <!-- Font 2: Inter (Program Subtitle) -->
+            <p id="cert-program-subtitle" class="text-[10px] sm:text-xs font-medium text-slate-700 mt-1">
               BulSU HRMDO Official Learning &amp; Development Curriculum
             </p>
 
-            <p class="text-[9px] sm:text-[11px] text-slate-600 mt-2 font-medium">
-              Given this <span id="cert-date" class="font-bold text-slate-800">December 10, 2026</span>
+            <!-- Font 2: Inter (Date & Certificate ID - unified font) -->
+            <p id="cert-footer-meta" class="text-[10px] sm:text-[11px] text-slate-600 mt-2 font-normal tracking-wide">
+              Given this <span id="cert-date" class="font-semibold text-slate-800">December 10, 2026</span>
               &nbsp;·&nbsp;
-              <span id="cert-id" class="font-mono text-slate-500">ID: BULSU-HRMDO-2026-000000</span>
+              <span id="cert-id" class="font-medium text-slate-600">ID: BULSU-HRMDO-2026-000000</span>
             </p>
           </div>
         </div>
@@ -101,7 +206,7 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1enFubGViampsbWdyeWN4YXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3OTE2NzIsImV4cCI6MjExMjM2NzY3Mn0.Kw-umfn_F-O3Mt_PP5XfGeAdddFmBgBbY1h4Rh9gcKY';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const CURRENT_YEAR = new Date().getFullYear(); // Dynamically 2026 (blocks 2027, 2028, etc.)
+    const CURRENT_YEAR = new Date().getFullYear();
     const MIN_BULSU_YEAR = 1904;
 
     const BRAND_LOGOS = {
@@ -117,18 +222,19 @@
     };
 
     let editingQuizDraft = null;
+    let activeCertPreview = null; // { userId, contentId }
 
     let state = {
       loading: true,
-      sessionUser: null,          // Supabase Auth user
-      currentProfile: null,       // Row from public.bulsuprofiles
-      authView: 'login',          // 'login' | 'register' | 'verify_notice' | 'forgot' | 'reset_password'
+      sessionUser: null,
+      currentProfile: null,
+      authView: 'login',
       pendingVerificationEmail: '',
-      studentView: 'dashboard',   // 'dashboard' | 'video' | 'quiz' | 'certificates'
+      studentView: 'dashboard',
       activeModuleId: null,
 
-      instructorTab: 'content',   // 'content' | 'roster'
-      adminTab: 'users',          // 'users' | 'content' | 'certificates'
+      instructorTab: 'content',
+      adminTab: 'users',
       certSearch: '',
       userSearch: '',
       userRoleFilter: 'ALL',
@@ -140,14 +246,13 @@
 
       programMeta: {
         title: 'BulSU HRMDO Official Learning & Development Curriculum',
-        description: 'Complete any HRMDO YouTube video lesson and pass its paired competency assessment quiz to immediately earn and download your official module certificate.'
+        description: 'Complete any HRMDO YouTube video lesson and pass its paired competency assessment quiz to immediately earn and receive your official module certificate via email.'
       },
 
-      // Live database records
-      profiles: [],               // public.bulsuprofiles
-      modules: [],                // public.content + joined public.questionnaire
-      attempts: [],               // public.quizattempts
-      certificates: []            // public.certificates
+      profiles: [],
+      modules: [],
+      attempts: [],
+      certificates: []
     };
 
     function escapeHtml(str) {
@@ -160,19 +265,16 @@
         .replace(/'/g, '&#39;');
     }
 
-    // Strips numbers & invalid symbols in real time on name inputs
     function sanitizeNameInput(inputEl) {
       inputEl.value = inputEl.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'.-]/g, '');
     }
 
-    // Validates that names contain no numbers
     function isValidPersonName(value, allowEmpty = false) {
       const trimmed = (value || '').trim();
       if (!trimmed) return allowEmpty;
       return /^[A-Za-zÀ-ÖØ-öø-ÿ\s'.-]+$/.test(trimmed);
     }
 
-    // Validates BulSU ID & Email years against CURRENT_YEAR (blocks future years like 2027/2028)
     function validateBulsuIdAndEmail(bulsuid, email) {
       const cleanId = (bulsuid || '').trim();
       const cleanEmail = (email || '').trim().toLowerCase();
@@ -220,7 +322,6 @@
       return null;
     }
 
-    // Auto-syncs the year prefix in the email field when the user types their BulSU ID
     function syncEmailYearWithBulsuId(bulsuIdInputId, emailInputId) {
       const idVal = document.getElementById(bulsuIdInputId)?.value.trim() || '';
       const emailEl = document.getElementById(emailInputId);
@@ -281,6 +382,73 @@
     function toYoutubeEmbedUrl(urlOrId) {
       const id = extractYoutubeId(urlOrId);
       return 'https://www.youtube.com/embed/' + id;
+    }
+
+    // Calls Supabase Edge Function 'send-certificate-email' immediately upon course completion
+    async function dispatchCertificateEmail(userId, contentId, scorePercentage, silentToast = false) {
+      const profile = state.profiles.find(p => p.id === userId) || state.currentProfile;
+      const mod = state.modules.find(m => m.id === contentId);
+      const cert = state.certificates.find(c => c.userid === userId && c.contentid === contentId);
+
+      if (!profile || !mod || !cert) return false;
+
+      const statusEl = document.getElementById('cert-email-status');
+      if (statusEl) {
+        statusEl.textContent = `Sending official certificate to ${profile.email}...`;
+      }
+
+      try {
+        const { data, error } = await sb.functions.invoke('send-certificate-email', {
+          body: {
+            toEmail: profile.email,
+            recipientName: formatFullName(profile),
+            sectionOrUnit: profile.section || profile.bulsuid,
+            bulsuId: profile.bulsuid,
+            moduleTitle: mod.title,
+            certificateCode: cert.certificatecode,
+            issuedAt: cert.issuedat,
+            scorePercentage: scorePercentage ?? null,
+            portalUrl: window.location.origin + window.location.pathname
+          }
+        });
+
+        if (error) throw error;
+
+        if (statusEl) {
+          statusEl.textContent = `✓ Emailed to ${profile.email} · ID: ${cert.certificatecode}`;
+        }
+        if (!silentToast) {
+          showToast('Certificate Emailed!', `Sent immediately to ${profile.email}.`, 'emerald');
+        }
+        return true;
+      } catch (err) {
+        console.error('Certificate email dispatch error:', err);
+        if (statusEl) {
+          statusEl.textContent = `Verified Credential (${cert.certificatecode}) · Email queued for ${profile.email}`;
+        }
+        if (!silentToast) {
+          showToast(
+            'Certificate Issued (Email Service Notice)',
+            'Saved to your account, but Edge Function "send-certificate-email" returned: ' + (err.message || 'Not deployed yet'),
+            'amber'
+          );
+        }
+        return false;
+      }
+    }
+
+    async function resendCurrentCertEmail() {
+      if (!activeCertPreview) return;
+      const btn = document.getElementById('cert-resend-email-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+      }
+      await dispatchCertificateEmail(activeCertPreview.userId, activeCertPreview.contentId, null, false);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Email Certificate';
+      }
     }
 
     async function syncBackendData() {
@@ -347,7 +515,6 @@
       }
     }
 
-    // Listen to Supabase Auth Events (Sign-In, Sign-Out, Email Confirmation, Password Recovery)
     sb.auth.onAuthStateChange(async (event, session) => {
       state.sessionUser = session?.user || null;
 
@@ -371,7 +538,6 @@
       }
     });
 
-    // Initial Session Boot & URL Error Inspection
     (async function initPortal() {
       const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const queryParams = new URLSearchParams(window.location.search);
@@ -424,7 +590,6 @@
       btn.disabled = true;
       btn.textContent = 'Sending 6-Digit Code...';
 
-      // Note: handle_new_user() trigger reads bulsuID, firstName, middleInitial, surname, section, role
       const { data, error } = await sb.auth.signUp({
         email,
         password,
@@ -912,7 +1077,7 @@
 
       const btn = e.submitter;
       btn.disabled = true;
-      btn.textContent = 'Grading Quiz...';
+      btn.textContent = 'Grading & Issuing Certificate...';
 
       let correct = 0;
       mod.questions.forEach((qObj, idx) => {
@@ -935,7 +1100,7 @@
 
       if (error) {
         btn.disabled = false;
-        btn.textContent = 'Submit Quiz';
+        btn.textContent = 'Submit Quiz & Claim Certificate';
         showToast('Submission Error', error.message, 'amber');
         return;
       }
@@ -943,16 +1108,15 @@
       await syncBackendData();
 
       if (passed) {
-        showToast('Module Passed (' + percentage + '%)!', 'Official certificate automatically generated.', 'emerald');
+        showToast('Module Passed (' + percentage + '%)!', 'Generating certificate & emailing ' + state.currentProfile.email + '...', 'emerald');
         openCertModal(state.currentProfile.id, mod.id);
+        // Immediately send certificate to user's email upon completion
+        await dispatchCertificateEmail(state.currentProfile.id, mod.id, percentage, false);
       } else {
         showToast('Score: ' + percentage + '% (Need ' + mod.passingpercentage + '%)', 'Review the video lesson and try again.', 'amber');
       }
     }
 
-    // =========================================================================
-    // 7. PROFILE & ADMIN ROLE MANAGEMENT CRUD (public.bulsuprofiles)
-    // =========================================================================
     function openEditProfileModal(profileId) {
       const p = state.profiles.find(x => x.id === profileId) || state.currentProfile;
       if (!p) return;
@@ -1075,6 +1239,8 @@
       const cert = state.certificates.find(c => c.userid === userId && c.contentid === contentId);
       if (!profile || !mod || !cert) return;
 
+      activeCertPreview = { userId, contentId };
+
       const fullName = formatFullName(profile);
       const nameEl = document.getElementById('cert-student-name');
       nameEl.textContent = fullName;
@@ -1097,6 +1263,7 @@
     }
 
     function closeCertModal() {
+      activeCertPreview = null;
       const modal = document.getElementById('cert-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -1115,9 +1282,6 @@
       modal.classList.remove('flex');
     }
 
-    // =========================================================================
-    // 9. AUTHENTICATION UI VIEWS (LOGIN, REGISTER, VERIFY OTP, FORGOT & RESET)
-    // =========================================================================
     function renderAuthHeader() {
       return `
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-4">
