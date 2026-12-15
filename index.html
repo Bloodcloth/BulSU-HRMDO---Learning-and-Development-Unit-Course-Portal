@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BulSU HRMDO — Learning and Development Unit Program System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header id="app-header" class="bg-white border-b border-slate-200 sticky top-0 z-30"></header>
+
+  <!-- Toast Banner -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md pointer-events-none"></div>
+
+  <!-- Main Workspace -->
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="flex items-center justify-center py-24">
+      <div class="flex items-center gap-3 text-slate-600 text-sm font-semibold">
+        <span class="w-5 h-5 border-2 border-rose-900 border-t-transparent rounded-full animate-spin"></span>
+        Connecting to BulSU HRMDO Portal...
+      </div>
+    </div>
+  </main>
+
+  <!-- Certificate Preview & Print Modal -->
+  <div id="cert-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 my-auto animate-modal-enter">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900">Official Certificate of Appreciation</h3>
+          <p id="cert-email-status" class="text-xs text-emerald-700 font-medium mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()"
+            class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-sm font-medium rounded-lg shadow-sm">
+            Print / Save PDF
+          </button>
+          <button onclick="closeCertModal()"
+            class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm font-medium rounded-lg">
+            Close
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-6 bg-slate-200 flex justify-center">
+        <div id="certificate-print-area" class="w-full max-w-3xl aspect-[1.414/1] bg-white shadow-xl relative overflow-hidden select-none">
+          <img src="december11final.png" alt="BulSU HRMDO Official Certificate Template"
+               class="absolute inset-0 w-full h-full object-fill pointer-events-none" />
+
+          <div class="absolute inset-x-[10%] top-[44%] bottom-[17%] z-10 flex flex-col items-center justify-center text-center px-3">
+            <div id="cert-student-name"
+                 class="font-cert-name font-bold text-slate-900 border-b-2 border-slate-400/80 pb-1 px-6 max-w-full break-words leading-tight">
+              Trainee Name
+            </div>
+
+            <div class="mt-1.5">
+              <span id="cert-student-section"
+                    class="inline-block px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold tracking-wider bg-amber-100/90 text-amber-950 border border-amber-300">
+                SECTION / UNIT: —
+              </span>
+            </div>
+
+            <p id="cert-citation-line" class="text-[11px] sm:text-xs text-slate-700 mt-2.5 max-w-xl leading-snug">
+              for successfully completing the training module and passing the competency assessment for
+            </p>
+
+            <h2 id="cert-course-title" class="text-sm sm:text-xl font-bold text-rose-950 mt-1 leading-snug">
+              Module Title
+            </h2>
+
+            <p id="cert-program-subtitle" class="text-[10px] sm:text-xs font-semibold text-slate-700 mt-0.5">
+              BulSU HRMDO Official Learning &amp; Development Curriculum
+            </p>
+
+            <p class="text-[9px] sm:text-[11px] text-slate-600 mt-2 font-medium">
+              Given this <span id="cert-date" class="font-bold text-slate-800">December 10, 2026</span>
+              &nbsp;·&nbsp;
+              <span id="cert-id" class="font-mono text-slate-500">ID: BULSU-HRMDO-2026-000000</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Action Modal -->
+  <div id="action-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4 overflow-y-auto">
+    <div id="action-modal-content" class="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 border border-slate-200 my-auto animate-modal-enter"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://wuzqnlebjjlmgrycxapw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1enFubGViampsbWdyeWN4YXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3OTE2NzIsImV4cCI6MjExMjM2NzY3Mn0.Kw-umfn_F-O3Mt_PP5XfGeAdddFmBgBbY1h4Rh9gcKY';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const CURRENT_YEAR = new Date().getFullYear(); // Dynamically 2026 (blocks 2027, 2028, etc.)
+    const MIN_BULSU_YEAR = 1904;
+
+    const BRAND_LOGOS = {
+      bulsu: 'bulacan-state-university-logo.png',
+      hrmdo: 'HRMDO - New Logo.png',
+      certBg: 'december11final.png'
+    };
+
+    const ROLE_META = {
+      student: { label: 'Student / Trainee', badgeCls: 'bg-rose-50 text-rose-900 border-rose-200' },
+      instructor: { label: 'Instructor / Facilitator', badgeCls: 'bg-amber-50 text-amber-900 border-amber-200' },
+      admin: { label: 'HRMDO Admin', badgeCls: 'bg-slate-900 text-amber-300 border-slate-700' }
+    };
+
+    let editingQuizDraft = null;
+
+    let state = {
+      loading: true,
+      sessionUser: null,          // Supabase Auth user
+      currentProfile: null,       // Row from public.bulsuprofiles
+      authView: 'login',          // 'login' | 'register' | 'verify_notice' | 'forgot' | 'reset_password'
+      pendingVerificationEmail: '',
+      studentView: 'dashboard',   // 'dashboard' | 'video' | 'quiz' | 'certificates'
+      activeModuleId: null,
+
+      instructorTab: 'content',   // 'content' | 'roster'
+      adminTab: 'users',          // 'users' | 'content' | 'certificates'
+      certSearch: '',
+      userSearch: '',
+      userRoleFilter: 'ALL',
+
+      template: {
+        citationLine: 'for successfully completing the training module and passing the competency assessment for',
+        programSubtitle: 'BulSU HRMDO Official Learning & Development Curriculum'
+      },
+
+      programMeta: {
+        title: 'BulSU HRMDO Official Learning & Development Curriculum',
+        description: 'Complete any HRMDO YouTube video lesson and pass its paired competency assessment quiz to immediately earn and download your official module certificate.'
+      },
+
+      // Live database records
+      profiles: [],               // public.bulsuprofiles
+      modules: [],                // public.content + joined public.questionnaire
+      attempts: [],               // public.quizattempts
+      certificates: []            // public.certificates
+    };
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Strips numbers & invalid symbols in real time on name inputs
+    function sanitizeNameInput(inputEl) {
+      inputEl.value = inputEl.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'.-]/g, '');
+    }
+
+    // Validates that names contain no numbers
+    function isValidPersonName(value, allowEmpty = false) {
+      const trimmed = (value || '').trim();
+      if (!trimmed) return allowEmpty;
+      return /^[A-Za-zÀ-ÖØ-öø-ÿ\s'.-]+$/.test(trimmed);
+    }
+
+    // Validates BulSU ID & Email years against CURRENT_YEAR (blocks future years like 2027/2028)
+    function validateBulsuIdAndEmail(bulsuid, email) {
+      const cleanId = (bulsuid || '').trim();
+      const cleanEmail = (email || '').trim().toLowerCase();
+
+      const idYearMatch = cleanId.match(/^(\d{4})(?:[-_]\d+)?$/);
+      let idYear = null;
+
+      if (idYearMatch) {
+        idYear = parseInt(idYearMatch[1], 10);
+        if (idYear > CURRENT_YEAR) {
+          return `BulSU ID year (${idYear}) cannot be in the future (max ${CURRENT_YEAR}).`;
+        }
+        if (idYear < MIN_BULSU_YEAR) {
+          return `BulSU ID year (${idYear}) is invalid.`;
+        }
+      } else {
+        const anyYearsInId = cleanId.match(/\b(19\d{2}|20\d{2})\b/g) || [];
+        for (const yrStr of anyYearsInId) {
+          const yr = parseInt(yrStr, 10);
+          if (yr > CURRENT_YEAR) {
+            return `BulSU ID cannot contain a future year (${yr}). Current year is ${CURRENT_YEAR}.`;
+          }
+          if (yr < MIN_BULSU_YEAR) {
+            return `BulSU ID year (${yr}) is invalid.`;
+          }
+        }
+      }
+
+      const emailLocalPart = cleanEmail.split('@')[0] || '';
+      const emailYears = emailLocalPart.match(/(19\d{2}|20\d{2})/g) || [];
+
+      for (const yrStr of emailYears) {
+        const emailYr = parseInt(yrStr, 10);
+        if (emailYr > CURRENT_YEAR) {
+          return `Email year (${emailYr}) cannot be in the future (max ${CURRENT_YEAR}).`;
+        }
+        if (emailYr < MIN_BULSU_YEAR) {
+          return `Email year (${emailYr}) is invalid.`;
+        }
+        if (idYear !== null && emailYr !== idYear) {
+          return `Email year (${emailYr}) must match your BulSU ID year (${idYear}).`;
+        }
+      }
+
+      return null;
+    }
+
+    // Auto-syncs the year prefix in the email field when the user types their BulSU ID
+    function syncEmailYearWithBulsuId(bulsuIdInputId, emailInputId) {
+      const idVal = document.getElementById(bulsuIdInputId)?.value.trim() || '';
+      const emailEl = document.getElementById(emailInputId);
+      if (!emailEl) return;
+
+      const idYearMatch = idVal.match(/^(\d{4})/);
+      if (!idYearMatch) return;
+
+      const yr = parseInt(idYearMatch[1], 10);
+      if (yr < MIN_BULSU_YEAR || yr > CURRENT_YEAR) return;
+
+      if (/^\d{4}/.test(emailEl.value)) {
+        emailEl.value = emailEl.value.replace(/^\d{4}/, String(yr));
+      }
+    }
+
+    function formatFullName(p) {
+      if (!p) return 'User';
+      const mi = p.middleinitial ? ' ' + p.middleinitial.replace(/\.$/, '') + '.' : '';
+      return `${p.firstname}${mi} ${p.surname}`.trim();
+    }
+
+    function renderBrandLogoPair(sizeCls) {
+      const cls = sizeCls || 'w-10 h-10';
+      return (
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<img src="' + BRAND_LOGOS.bulsu + '" alt="BulSU Logo" class="' + cls + ' rounded-full object-contain bg-white border border-slate-200 p-0.5 shadow-xs" />' +
+          '<img src="' + BRAND_LOGOS.hrmdo + '" alt="HRMDO Logo" class="' + cls + ' rounded-full object-contain bg-white border border-slate-200 p-0.5 shadow-xs" />' +
+        '</div>'
+      );
+    }
+
+    function showToast(title, subtitle, tone) {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        crimson: 'bg-slate-900 text-white border-slate-700',
+        emerald: 'bg-emerald-900 text-white border-emerald-700',
+        amber: 'bg-amber-900 text-white border-amber-700'
+      };
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto rounded-xl border px-4 py-3 shadow-lg animate-toast-enter ' + (colors[tone] || colors.crimson);
+      el.innerHTML =
+        '<p class="text-sm font-semibold">' + escapeHtml(title) + '</p>' +
+        (subtitle ? '<p class="text-xs opacity-90 mt-0.5">' + escapeHtml(subtitle) + '</p>' : '');
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 5000);
+    }
+
+    function extractYoutubeId(url) {
+      const match = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/);
+      return match ? match[1] : url.trim();
+    }
+
+    function toYoutubeEmbedUrl(urlOrId) {
+      const id = extractYoutubeId(urlOrId);
+      return 'https://www.youtube.com/embed/' + id;
+    }
+
+    async function syncBackendData() {
+      if (!state.sessionUser) {
+        state.currentProfile = null;
+        state.profiles = [];
+        state.modules = [];
+        state.attempts = [];
+        state.certificates = [];
+        state.loading = false;
+        render();
+        return;
+      }
+
+      try {
+        const { data: myProfile, error: profErr } = await sb
+          .from('bulsuprofiles')
+          .select('*')
+          .eq('id', state.sessionUser.id)
+          .single();
+
+        if (profErr) throw profErr;
+        state.currentProfile = myProfile;
+
+        const { data: contentRows, error: contentErr } = await sb
+          .from('content')
+          .select('*, questionnaire(*)')
+          .order('createdat', { ascending: true });
+
+        if (contentErr) throw contentErr;
+
+        state.modules = (contentRows || []).map(row => ({
+          ...row,
+          questions: (row.questionnaire || []).sort((a, b) => a.orderindex - b.orderindex)
+        }));
+
+        if (!state.activeModuleId && state.modules.length > 0) {
+          state.activeModuleId = state.modules[0].id;
+        }
+
+        const [{ data: attemptRows }, { data: certRows }] = await Promise.all([
+          sb.from('quizattempts').select('*').order('attemptedat', { ascending: false }),
+          sb.from('certificates').select('*').order('issuedat', { ascending: false })
+        ]);
+
+        state.attempts = attemptRows || [];
+        state.certificates = certRows || [];
+
+        if (myProfile.role === 'admin') {
+          const { data: allProfiles } = await sb
+            .from('bulsuprofiles')
+            .select('*')
+            .order('created_at', { ascending: false });
+          state.profiles = allProfiles || [myProfile];
+        } else {
+          state.profiles = [myProfile];
+        }
+      } catch (err) {
+        console.error('Supabase sync error:', err);
+        showToast('Database Sync Notice', err.message || 'Check Supabase connection & RLS policies.', 'amber');
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    // Listen to Supabase Auth Events (Sign-In, Sign-Out, Email Confirmation, Password Recovery)
+    sb.auth.onAuthStateChange(async (event, session) => {
+      state.sessionUser = session?.user || null;
+
+      if (event === 'PASSWORD_RECOVERY') {
+        state.authView = 'reset_password';
+        state.loading = false;
+        showToast('Recovery Link Verified', 'Please enter your new account password below.', 'emerald');
+        render();
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        if (state.authView !== 'reset_password') {
+          await syncBackendData();
+        }
+      } else if (event === 'SIGNED_OUT') {
+        state.currentProfile = null;
+        state.authView = 'login';
+        state.loading = false;
+        render();
+      }
+    });
+
+    // Initial Session Boot & URL Error Inspection
+    (async function initPortal() {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search);
+      const authErrorDesc = hashParams.get('error_description') || queryParams.get('error_description');
+      if (authErrorDesc) {
+        showToast('Authentication Link Notice', decodeURIComponent(authErrorDesc.replace(/\+/g, ' ')), 'amber');
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+
+      if (hashParams.get('type') === 'recovery') {
+        state.authView = 'reset_password';
+      }
+
+      const { data: { session } } = await sb.auth.getSession();
+      state.sessionUser = session?.user || null;
+
+      if (state.authView === 'reset_password') {
+        state.loading = false;
+        render();
+        return;
+      }
+
+      await syncBackendData();
+    })();
+
+    async function handleRegisterSubmit(e) {
+      e.preventDefault();
+
+      const firstname = document.getElementById('reg-firstname').value.trim();
+      const middleinitial = document.getElementById('reg-mi').value.trim().toUpperCase();
+      const surname = document.getElementById('reg-surname').value.trim();
+      const bulsuid = document.getElementById('reg-bulsuid').value.trim();
+      const section = document.getElementById('reg-section').value.trim().toUpperCase();
+      const role = document.getElementById('reg-role').value;
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+
+      if (!isValidPersonName(firstname) || !isValidPersonName(middleinitial, true) || !isValidPersonName(surname)) {
+        showToast('Invalid Name', 'First name, middle initial, and surname cannot contain numbers.', 'amber');
+        return;
+      }
+
+      const idEmailError = validateBulsuIdAndEmail(bulsuid, email);
+      if (idEmailError) {
+        showToast('Invalid BulSU ID or Email Year', idEmailError, 'amber');
+        return;
+      }
+
+      const btn = e.submitter;
+      btn.disabled = true;
+      btn.textContent = 'Sending 6-Digit Code...';
+
+      // Note: handle_new_user() trigger reads bulsuID, firstName, middleInitial, surname, section, role
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            bulsuID: bulsuid,
+            firstName: firstname,
+            middleInitial: middleinitial || null,
+            surname,
+            section,
+            role
+          }
+        }
+      });
+
+      btn.disabled = false;
+      btn.textContent = 'Register & Send Verification Code';
+
+      if (error) {
+        showToast('Registration Failed', error.message, 'amber');
+        return;
+      }
+
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        showToast('Account Already Exists', 'This email is already registered. Try signing in or resetting your password.', 'amber');
+        state.authView = 'login';
+        render();
+        return;
+      }
+
+      if (data.user && !data.session) {
+        state.pendingVerificationEmail = email;
+        state.authView = 'verify_notice';
+        showToast('Verification Code Sent', 'Check your inbox (' + email + ') for your 6-digit code.', 'emerald');
+        render();
+      } else {
+        showToast('Registration Complete!', 'Welcome to BulSU HRMDO Portal.', 'emerald');
+      }
+    }
+
+    async function handleVerifyOtpSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('verify-otp-code').value.trim();
+
+      if (!/^\d{6}$/.test(code)) {
+        showToast('Invalid Code Format', 'Please enter the exact 6-digit numeric code sent to your email.', 'amber');
+        return;
+      }
+
+      const btn = e.submitter;
+      btn.disabled = true;
+      btn.textContent = 'Verifying Code...';
+
+      const { data, error } = await sb.auth.verifyOtp({
+        email: state.pendingVerificationEmail,
+        token: code,
+        type: 'signup'
+      });
+
+      btn.disabled = false;
+      btn.textContent = 'Verify Code & Activate Account';
+
+      if (error) {
+        showToast('Verification Failed', error.message, 'amber');
+        return;
+      }
+
+      showToast('Email Verified!', 'Your BulSU HRMDO account is now active.', 'emerald');
+      if (data.session) {
+        state.sessionUser = data.session.user;
+        await syncBackendData();
+      } else {
+        state.authView = 'login';
+        render();
+      }
+    }
+
+    async function handleResendVerification() {
+      if (!state.pendingVerificationEmail) {
+        showToast('Missing Email', 'Enter your email on the Sign In or Registration form first.', 'amber');
+        return;
+      }
+      const { error } = await sb.auth.resend({
+        type: 'signup',
+        email: state.pendingVerificationEmail
+      });
+      if (error) {
+        showToast('Resend Error', error.message, 'amber');
+      } else {
+        showToast('6-Digit Code Resent', 'Check your inbox or spam folder at ' + state.pendingVerificationEmail, 'emerald');
+      }
+    }
+
+    async function handleForgotPasswordSubmit(e) {
+      e.preventDefault();
+      const btn = e.submitter;
+      const email = document.getElementById('forgot-email').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = 'Sending Reset Link...';
+
+      const { error } = await sb.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+
+      btn.disabled = false;
+      btn.textContent = 'Send Password Reset Link';
+
+      if (error) {
+        showToast('Reset Request Failed', error.message, 'amber');
+        return;
+      }
+
+      showToast('Password Reset Email Sent', 'Check ' + email + ' for your recovery link.', 'emerald');
+      state.authView = 'login';
+      render();
+    }
+
+    async function handleResetPasswordSubmit(e) {
+      e.preventDefault();
+      const btn = e.submitter;
+      const newPassword = document.getElementById('reset-new-password').value;
+      const confirmPassword = document.getElementById('reset-confirm-password').value;
+
+      if (newPassword !== confirmPassword) {
+        showToast('Password Mismatch', 'New password and confirmation do not match.', 'amber');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Saving New Password...';
+
+      const { error } = await sb.auth.updateUser({ password: newPassword });
+
+      btn.disabled = false;
+      btn.textContent = 'Save New Password & Continue';
+
+      if (error) {
+        showToast('Reset Failed', error.message, 'amber');
+        return;
+      }
+
+      window.history.replaceState({}, document.title, window.location.pathname);
+      state.authView = 'login';
+      showToast('Password Reset Complete', 'Your password has been updated. Loading your dashboard...', 'emerald');
+      await syncBackendData();
+    }
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      const btn = e.submitter;
+      btn.disabled = true;
+      btn.textContent = 'Signing In...';
+
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = 'Sign In to HRMDO Dashboard';
+
+      if (error) {
+        if (error.message.toLowerCase().includes('email not confirmed')) {
+          state.pendingVerificationEmail = email;
+          state.authView = 'verify_notice';
+          showToast('Email Not Verified', 'Please enter the 6-digit verification code sent to your email.', 'amber');
+          render();
+          return;
+        }
+        showToast('Sign-In Failed', error.message, 'amber');
+        return;
+      }
+
+      showToast('Signed In', 'Welcome back to BulSU HRMDO Portal.', 'emerald');
+    }
+
+    async function logoutUser() {
+      await sb.auth.signOut();
+      showToast('Signed Out', 'You have been logged out securely.', 'crimson');
+    }
+
+    function openChangePasswordModal() {
+      const p = state.currentProfile;
+      if (!p) return;
+
+      openActionModal(`
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-900">Supabase Auth Security</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-0.5">Change Account Password</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Updating password for <strong>${escapeHtml(p.email)}</strong></p>
+        </div>
+
+        <form onsubmit="handleChangePasswordSubmit(event)" class="space-y-3.5 mt-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+            <input id="cp-current" type="password" required placeholder="Verify current password"
+              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (Min. 6 characters)</label>
+            <input id="cp-new" type="password" required minlength="6" placeholder="Enter new password"
+              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+            <input id="cp-confirm" type="password" required minlength="6" placeholder="Re-enter new password"
+              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeActionModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold bg-rose-900 text-white rounded-lg hover:bg-rose-800">Update Password</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleChangePasswordSubmit(e) {
+      e.preventDefault();
+      const btn = e.submitter;
+      const currentPassword = document.getElementById('cp-current').value;
+      const newPassword = document.getElementById('cp-new').value;
+      const confirmPassword = document.getElementById('cp-confirm').value;
+
+      if (newPassword !== confirmPassword) {
+        showToast('Password Mismatch', 'New password and confirmation do not match.', 'amber');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+
+      const { error: verifyErr } = await sb.auth.signInWithPassword({
+        email: state.currentProfile.email,
+        password: currentPassword
+      });
+
+      if (verifyErr) {
+        btn.disabled = false;
+        btn.textContent = 'Update Password';
+        showToast('Verification Failed', 'Your current password is incorrect.', 'amber');
+        return;
+      }
+
+      const { error: updateErr } = await sb.auth.updateUser({ password: newPassword });
+
+      btn.disabled = false;
+      btn.textContent = 'Update Password';
+
+      if (updateErr) {
+        showToast('Update Failed', updateErr.message, 'amber');
+        return;
+      }
+
+      closeActionModal();
+      showToast('Password Changed', 'Your password has been updated in Supabase Auth.', 'emerald');
+    }
+
+    function openAddModuleModal() {
+      editingQuizDraft = {
+        moduleId: null,
+        title: '',
+        youtube_url: 'https://www.youtube.com/watch?v=r-uOLxNrNk8',
+        description: '',
+        passingpercentage: 75,
+        is_published: true,
+        questions: [
+          { questiontext: '', optiona: '', optionb: '', optionc: '', optiond: '', correctoption: 'A' }
+        ]
+      };
+      renderModuleEditorModal();
+    }
+
+    function openEditItemModal(moduleId) {
+      const mod = state.modules.find(m => m.id === moduleId);
+      if (!mod) return;
+
+      editingQuizDraft = {
+        moduleId: mod.id,
+        title: mod.title,
+        youtube_url: mod.youtube_url,
+        description: mod.description || '',
+        passingpercentage: mod.passingpercentage || 75,
+        is_published: mod.is_published !== false,
+        questions: (mod.questions && mod.questions.length > 0)
+          ? mod.questions.map(q => ({
+              questiontext: q.questiontext,
+              optiona: q.optiona,
+              optionb: q.optionb,
+              optionc: q.optionc,
+              optiond: q.optiond,
+              correctoption: q.correctoption
+            }))
+          : [{ questiontext: '', optiona: '', optionb: '', optionc: '', optiond: '', correctoption: 'A' }]
+      };
+      renderModuleEditorModal();
+    }
+
+    function renderModuleEditorModal() {
+      const d = editingQuizDraft;
+      if (!d) return;
+      const isNew = !d.moduleId;
+
+      const questionsHtml = d.questions.map((qObj, qIdx) => `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-800">Question ${qIdx + 1}</span>
+            ${d.questions.length > 1
+              ? `<button type="button" onclick="removeEditQuizQuestion(${qIdx})" class="text-xs text-rose-600 hover:underline font-medium">Remove</button>`
+              : ''}
+          </div>
+          <input type="text" required value="${escapeHtml(qObj.questiontext)}"
+            oninput="editingQuizDraft.questions[${qIdx}].questiontext = this.value"
+            placeholder="Enter question text"
+            class="w-full text-sm font-medium bg-white border border-slate-300 rounded-lg px-3 py-1.5" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${['A', 'B', 'C', 'D'].map(letter => {
+              const lowerKey = 'option' + letter.toLowerCase();
+              return `
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Option ${letter}</label>
+                  <input type="text" required value="${escapeHtml(qObj[lowerKey])}"
+                    oninput="editingQuizDraft.questions[${qIdx}].${lowerKey} = this.value"
+                    class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex items-center gap-2 pt-0.5">
+            <label class="text-xs font-semibold text-slate-700">Correct Answer:</label>
+            <select onchange="editingQuizDraft.questions[${qIdx}].correctoption = this.value"
+              class="text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2.5 py-1">
+              ${['A', 'B', 'C', 'D'].map(letter =>
+                `<option value="${letter}" ${qObj.correctoption === letter ? 'selected' : ''}>Option ${letter}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+      `).join('');
+
+      openActionModal(`
+        <h3 class="text-lg font-bold text-slate-900">${isNew ? 'Add HRMDO Module & Quiz' : 'Edit HRMDO Module & Quiz'}</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Saves directly to <code>public.content</code> and <code>public.questionnaire</code>.</p>
+        <form onsubmit="handleSaveModuleDraft(event)" class="space-y-3.5 mt-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Module Title</label>
+              <input type="text" required value="${escapeHtml(d.title)}"
+                oninput="editingQuizDraft.title = this.value"
+                placeholder="e.g. Module 1: Data Governance"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Passing Score (%)</label>
+              <input type="number" min="1" max="100" required value="${d.passingpercentage}"
+                oninput="editingQuizDraft.passingpercentage = Number(this.value)"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">YouTube Video URL</label>
+              <input type="url" required value="${escapeHtml(d.youtube_url)}"
+                oninput="editingQuizDraft.youtube_url = this.value"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Visibility</label>
+              <select onchange="editingQuizDraft.is_published = (this.value === 'true')"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                <option value="true" ${d.is_published ? 'selected' : ''}>Published (Live)</option>
+                <option value="false" ${!d.is_published ? 'selected' : ''}>Draft (Hidden)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Lesson Description</label>
+            <input type="text" value="${escapeHtml(d.description)}"
+              oninput="editingQuizDraft.description = this.value"
+              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+          <div class="space-y-3 max-h-64 overflow-y-auto pr-1">${questionsHtml}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="addEditQuizQuestion()"
+              class="px-3 py-1.5 text-xs font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg">
+              + Add Question
+            </button>
+            <div class="flex gap-2">
+              <button type="button" onclick="editingQuizDraft=null; closeActionModal();"
+                class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+              <button type="submit"
+                class="px-4 py-2 text-sm font-semibold bg-rose-900 text-white rounded-lg hover:bg-rose-800">
+                ${isNew ? 'Publish Module' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </form>
+      `);
+    }
+
+    function addEditQuizQuestion() {
+      editingQuizDraft.questions.push({ questiontext: '', optiona: '', optionb: '', optionc: '', optiond: '', correctoption: 'A' });
+      renderModuleEditorModal();
+    }
+
+    function removeEditQuizQuestion(idx) {
+      editingQuizDraft.questions.splice(idx, 1);
+      renderModuleEditorModal();
+    }
+
+    async function handleSaveModuleDraft(e) {
+      e.preventDefault();
+      const d = editingQuizDraft;
+      if (!d) return;
+      const btn = e.submitter;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const videoId = extractYoutubeId(d.youtube_url);
+      const contentPayload = {
+        title: d.title.trim(),
+        description: d.description.trim(),
+        youtube_url: d.youtube_url.trim(),
+        youtube_video_id: videoId,
+        passingpercentage: d.passingpercentage || 75,
+        is_published: d.is_published,
+        updatedat: new Date().toISOString()
+      };
+
+      try {
+        let targetContentId = d.moduleId;
+
+        if (targetContentId) {
+          const { error } = await sb.from('content').update(contentPayload).eq('id', targetContentId);
+          if (error) throw error;
+
+          await sb.from('questionnaire').delete().eq('contentid', targetContentId);
+        } else {
+          contentPayload.createdby = state.currentProfile.id;
+          const { data: inserted, error } = await sb.from('content').insert(contentPayload).select().single();
+          if (error) throw error;
+          targetContentId = inserted.id;
+        }
+
+        const qRows = d.questions.map((q, idx) => ({
+          contentid: targetContentId,
+          questiontext: q.questiontext.trim(),
+          optiona: q.optiona.trim(),
+          optionb: q.optionb.trim(),
+          optionc: q.optionc.trim(),
+          optiond: q.optiond.trim(),
+          correctoption: q.correctoption,
+          orderindex: idx + 1
+        }));
+
+        const { error: qErr } = await sb.from('questionnaire').insert(qRows);
+        if (qErr) throw qErr;
+
+        editingQuizDraft = null;
+        closeActionModal();
+        showToast('Module Saved', `"${contentPayload.title}" synced with database.`, 'emerald');
+        await syncBackendData();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Save Changes';
+        showToast('Save Error', err.message, 'amber');
+      }
+    }
+
+    async function deleteModuleItem(moduleId) {
+      if (!confirm('Delete this module and all associated quiz questions and certificates?')) return;
+      const { error } = await sb.from('content').delete().eq('id', moduleId);
+      if (error) {
+        showToast('Delete Failed', error.message, 'amber');
+        return;
+      }
+      showToast('Module Deleted', 'Record removed from Supabase.', 'crimson');
+      await syncBackendData();
+    }
+
+    async function handleQuizSubmit(e, moduleId) {
+      e.preventDefault();
+      const mod = state.modules.find(m => m.id === moduleId);
+      if (!mod || !state.currentProfile) return;
+
+      const btn = e.submitter;
+      btn.disabled = true;
+      btn.textContent = 'Grading Quiz...';
+
+      let correct = 0;
+      mod.questions.forEach((qObj, idx) => {
+        const selected = document.querySelector(`input[name="q_${moduleId}_${idx}"]:checked`);
+        if (selected && selected.value === qObj.correctoption) correct++;
+      });
+
+      const totalquestions = mod.questions.length;
+      const percentage = Number(((correct / totalquestions) * 100).toFixed(2));
+      const passed = percentage >= (mod.passingpercentage || 75);
+
+      const { error } = await sb.from('quizattempts').insert({
+        userid: state.currentProfile.id,
+        contentid: mod.id,
+        score: correct,
+        totalquestions,
+        percentage,
+        passed
+      });
+
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = 'Submit Quiz';
+        showToast('Submission Error', error.message, 'amber');
+        return;
+      }
+
+      await syncBackendData();
+
+      if (passed) {
+        showToast('Module Passed (' + percentage + '%)!', 'Official certificate automatically generated.', 'emerald');
+        openCertModal(state.currentProfile.id, mod.id);
+      } else {
+        showToast('Score: ' + percentage + '% (Need ' + mod.passingpercentage + '%)', 'Review the video lesson and try again.', 'amber');
+      }
+    }
+
+    // =========================================================================
+    // 7. PROFILE & ADMIN ROLE MANAGEMENT CRUD (public.bulsuprofiles)
+    // =========================================================================
+    function openEditProfileModal(profileId) {
+      const p = state.profiles.find(x => x.id === profileId) || state.currentProfile;
+      if (!p) return;
+      const isAdmin = state.currentProfile?.role === 'admin';
+
+      openActionModal(`
+        <h3 class="text-lg font-bold text-slate-900">Edit Profile & Role Settings</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Updates <code>public.bulsuprofiles</code> (Letters only for names; max year ${CURRENT_YEAR}).</p>
+        <form onsubmit="handleSaveProfile(event, '${p.id}')" class="space-y-3.5 mt-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
+              <input id="prof-fn" type="text" required value="${escapeHtml(p.firstname)}"
+                oninput="sanitizeNameInput(this)"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Middle Initial</label>
+              <input id="prof-mi" type="text" maxlength="3" value="${escapeHtml(p.middleinitial || '')}"
+                oninput="sanitizeNameInput(this)"
+                class="w-full text-sm uppercase border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Surname</label>
+              <input id="prof-sn" type="text" required value="${escapeHtml(p.surname)}"
+                oninput="sanitizeNameInput(this)"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">BulSU ID</label>
+              <input id="prof-id" type="text" required value="${escapeHtml(p.bulsuid)}"
+                class="w-full text-sm font-mono border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Section / Unit</label>
+              <input id="prof-sec" type="text" value="${escapeHtml(p.section || '')}"
+                class="w-full text-sm uppercase border border-slate-300 rounded-lg px-3 py-2" />
+            </div>
+            ${isAdmin ? `
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">System Role</label>
+                <select id="prof-role" class="w-full text-sm font-semibold border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                  <option value="student" ${p.role === 'student' ? 'selected' : ''}>Student</option>
+                  <option value="instructor" ${p.role === 'instructor' ? 'selected' : ''}>Instructor</option>
+                  <option value="admin" ${p.role === 'admin' ? 'selected' : ''}>Admin</option>
+                </select>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeActionModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold bg-rose-900 text-white rounded-lg hover:bg-rose-800">Save Record</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleSaveProfile(e, profileId) {
+      e.preventDefault();
+      const targetProfile = state.profiles.find(x => x.id === profileId) || state.currentProfile;
+
+      const firstname = document.getElementById('prof-fn').value.trim();
+      const middleinitial = document.getElementById('prof-mi').value.trim().toUpperCase();
+      const surname = document.getElementById('prof-sn').value.trim();
+      const bulsuid = document.getElementById('prof-id').value.trim();
+      const section = document.getElementById('prof-sec').value.trim().toUpperCase();
+
+      if (!isValidPersonName(firstname) || !isValidPersonName(middleinitial, true) || !isValidPersonName(surname)) {
+        showToast('Invalid Name', 'Names cannot contain numbers.', 'amber');
+        return;
+      }
+
+      const idEmailError = validateBulsuIdAndEmail(bulsuid, targetProfile?.email || '');
+      if (idEmailError) {
+        showToast('Invalid BulSU ID Year', idEmailError, 'amber');
+        return;
+      }
+
+      const updates = {
+        firstname,
+        middleinitial: middleinitial || null,
+        surname,
+        bulsuid,
+        section: section || null,
+        updated_at: new Date().toISOString()
+      };
+
+      const roleEl = document.getElementById('prof-role');
+      if (roleEl) updates.role = roleEl.value;
+
+      const { error } = await sb.from('bulsuprofiles').update(updates).eq('id', profileId);
+      if (error) {
+        showToast('Update Error', error.message, 'amber');
+        return;
+      }
+
+      closeActionModal();
+      showToast('Record Updated', 'Profile saved to bulsuprofiles.', 'emerald');
+      await syncBackendData();
+    }
+
+    async function deleteProfileRecord(profileId, name) {
+      if (!confirm(`Delete profile for ${name}? Only Admins have RLS delete permission.`)) return;
+      const { error } = await sb.from('bulsuprofiles').delete().eq('id', profileId);
+      if (error) {
+        showToast('Delete Blocked', error.message, 'amber');
+        return;
+      }
+      showToast('User Removed', `${name} deleted from bulsuprofiles.`, 'crimson');
+      await syncBackendData();
+    }
+
+    function openCertModal(userId, contentId) {
+      const profile = state.profiles.find(p => p.id === userId) || state.currentProfile;
+      const mod = state.modules.find(m => m.id === contentId);
+      const cert = state.certificates.find(c => c.userid === userId && c.contentid === contentId);
+      if (!profile || !mod || !cert) return;
+
+      const fullName = formatFullName(profile);
+      const nameEl = document.getElementById('cert-student-name');
+      nameEl.textContent = fullName;
+      nameEl.style.fontSize = fullName.length > 36 ? '1.35rem' : '1.95rem';
+
+      document.getElementById('cert-student-section').textContent = 'SECTION / UNIT: ' + (profile.section || profile.bulsuid);
+      document.getElementById('cert-citation-line').textContent = state.template.citationLine;
+      document.getElementById('cert-course-title').textContent = mod.title;
+      document.getElementById('cert-program-subtitle').textContent = state.template.programSubtitle;
+      document.getElementById('cert-date').textContent = new Date(cert.issuedat).toLocaleDateString('en-US', {
+        month: 'long', day: 'numeric', year: 'numeric'
+      });
+      document.getElementById('cert-id').textContent = 'ID: ' + cert.certificatecode;
+      document.getElementById('cert-email-status').textContent =
+        `Verified Credential (${cert.certificatecode}) · Registered to ${profile.email}`;
+
+      const modal = document.getElementById('cert-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCertModal() {
+      const modal = document.getElementById('cert-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openActionModal(html) {
+      const modal = document.getElementById('action-modal');
+      document.getElementById('action-modal-content').innerHTML = html;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeActionModal() {
+      const modal = document.getElementById('action-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. AUTHENTICATION UI VIEWS (LOGIN, REGISTER, VERIFY OTP, FORGOT & RESET)
+    // =========================================================================
+    function renderAuthHeader() {
+      return `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            ${renderBrandLogoPair('w-10 h-10')}
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-900 text-base sm:text-lg">BulSU HRMDO</span>
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-900 border border-rose-200">
+                  L&amp;D Program System
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-500 hidden sm:block">Bulacan State University · Human Resource Management &amp; Development Office</p>
+            </div>
+          </div>
+
+          <nav class="flex items-center gap-2">
+            <button onclick="state.authView='login'; render();"
+              class="px-4 py-2 rounded-xl text-xs font-semibold ${state.authView === 'login' ? 'bg-rose-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+              Sign In
+            </button>
+            <button onclick="state.authView='register'; render();"
+              class="px-4 py-2 rounded-xl text-xs font-semibold ${state.authView === 'register' ? 'bg-rose-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+              Register Account
+            </button>
+          </nav>
+        </div>
+      `;
+    }
+
+    function renderVerifyNoticePage() {
+      return `
+        <div class="max-w-md mx-auto py-8 animate-view-enter">
+          <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 font-bold text-2xl flex items-center justify-center mx-auto">
+              ✉
+            </div>
+            <h1 class="text-xl font-bold text-slate-900">Enter 6-Digit Verification Code</h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              We sent a 6-digit code to <strong>${escapeHtml(state.pendingVerificationEmail)}</strong>.
+              Enter it below to activate your BulSU HRMDO account.
+            </p>
+
+            <form onsubmit="handleVerifyOtpSubmit(event)" class="space-y-4 pt-2">
+              <div>
+                <input id="verify-otp-code" type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" required
+                  placeholder="000000"
+                  oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)"
+                  class="w-full text-center font-mono text-2xl tracking-[0.5em] font-bold border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+              </div>
+
+              <button type="submit"
+                class="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl shadow-sm">
+                Verify Code &amp; Activate Account
+              </button>
+            </form>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button type="button" onclick="handleResendVerification()"
+                class="text-xs font-semibold text-rose-900 hover:underline">
+                Resend 6-digit code
+              </button>
+              <button type="button" onclick="state.authView='login'; render();"
+                class="text-xs text-slate-500 hover:underline">
+                ← Back to Sign In
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderForgotPasswordPage() {
+      return `
+        <div class="max-w-md mx-auto py-6 animate-view-enter">
+          <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
+            <div class="flex items-center gap-2.5 mb-5">
+              ${renderBrandLogoPair('w-11 h-11')}
+              <div>
+                <h1 class="text-xl font-bold text-slate-900">Forgot Password</h1>
+                <p class="text-xs text-slate-500">Receive a password recovery link via email</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleForgotPasswordSubmit(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Email Address</label>
+                <input id="forgot-email" type="email" required placeholder="name@bulsu.edu.ph"
+                  class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+              </div>
+              <button type="submit"
+                class="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl shadow-sm">
+                Send Password Reset Link
+              </button>
+            </form>
+
+            <p class="text-xs text-center text-slate-500 mt-5 pt-4 border-t border-slate-100">
+              Remembered your password?
+              <button type="button" onclick="state.authView='login'; render();" class="text-rose-900 font-semibold hover:underline">
+                Back to Sign In
+              </button>
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResetPasswordPage() {
+      return `
+        <div class="max-w-md mx-auto py-6 animate-view-enter">
+          <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
+            <div class="flex items-center gap-2.5 mb-5">
+              ${renderBrandLogoPair('w-11 h-11')}
+              <div>
+                <h1 class="text-xl font-bold text-slate-900">Set New Password</h1>
+                <p class="text-xs text-slate-500">Complete your account password recovery</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (Min. 6 characters)</label>
+                <input id="reset-new-password" type="password" required minlength="6" placeholder="••••••••"
+                  class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                <input id="reset-confirm-password" type="password" required minlength="6" placeholder="••••••••"
+                  class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+              </div>
+              <button type="submit"
+                class="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl shadow-sm">
+                Save New Password &amp; Continue
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLoginPage() {
+      return `
+        <div class="max-w-md mx-auto py-6 animate-view-enter">
+          <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
+            <div class="flex items-center gap-2.5 mb-5">
+              ${renderBrandLogoPair('w-11 h-11')}
+              <div>
+                <h1 class="text-xl font-bold text-slate-900">Sign In</h1>
+                <p class="text-xs text-slate-500">Authenticate with your verified BulSU email</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <input id="login-email" type="email" required placeholder="name@bulsu.edu.ph"
+                  class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-semibold text-slate-700">Password</label>
+                  <button type="button" onclick="state.authView='forgot'; render();" class="text-xs text-rose-900 font-semibold hover:underline">
+                    Forgot password?
+                  </button>
+                </div>
+                <input id="login-password" type="password" required placeholder="••••••••"
+                  class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+              </div>
+              <button type="submit"
+                class="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl shadow-sm">
+                Sign In to HRMDO Dashboard
+              </button>
+            </form>
+
+            <p class="text-xs text-center text-slate-500 mt-5 pt-4 border-t border-slate-100">
+              Don't have an account yet?
+              <button type="button" onclick="state.authView='register'; render();" class="text-rose-900 font-semibold hover:underline">
+                Register here
+              </button>
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRegisterPage() {
+      return `
+        <div class="max-w-2xl mx-auto py-4 animate-view-enter">
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-8 py-6 bg-gradient-to-r from-rose-950 via-rose-900 to-slate-900 text-white">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">BulSU HRMDO Onboarding</span>
+              <h1 class="text-xl font-bold mt-0.5">Create Account</h1>
+              <p class="text-xs text-rose-100/90 mt-1">A 6-digit verification code will be sent to your email upon registration.</p>
+            </div>
+
+            <form onsubmit="handleRegisterSubmit(event)" class="p-8 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">First Name (Letters only)</label>
+                  <input id="reg-firstname" type="text" required placeholder="Juan"
+                    oninput="sanitizeNameInput(this)"
+                    class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Middle Initial</label>
+                  <input id="reg-mi" type="text" maxlength="3" placeholder="D"
+                    oninput="sanitizeNameInput(this)"
+                    class="w-full text-sm uppercase border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Surname (Letters only)</label>
+                  <input id="reg-surname" type="text" required placeholder="Dela Cruz"
+                    oninput="sanitizeNameInput(this)"
+                    class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">BulSU ID (Max Year: ${CURRENT_YEAR})</label>
+                  <input id="reg-bulsuid" type="text" required placeholder="${CURRENT_YEAR}-100482"
+                    oninput="syncEmailYearWithBulsuId('reg-bulsuid', 'reg-email')"
+                    class="w-full text-sm font-mono border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Section / Unit</label>
+                  <input id="reg-section" type="text" required placeholder="BSIT-4A"
+                    class="w-full text-sm uppercase border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+                  <select id="reg-role" class="w-full text-sm font-semibold border border-slate-300 rounded-xl px-3 py-2 bg-white">
+                    <option value="student">Student / Trainee</option>
+                    <option value="instructor">Instructor / Facilitator</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address (Synced to ID Year)</label>
+                  <input id="reg-email" type="email" required placeholder="${CURRENT_YEAR}100482@bulsu.edu.ph"
+                    class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Password (Min. 6 chars)</label>
+                  <input id="reg-password" type="password" required minlength="6" placeholder="••••••••"
+                    class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2" />
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between pt-4 border-t border-slate-200">
+                <button type="button" onclick="state.authView='login'; render();" class="text-xs text-slate-600 hover:underline">
+                  ← Already have an account? Sign In
+                </button>
+                <button type="submit" class="px-6 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl shadow-sm">
+                  Register &amp; Send Verification Code
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAuthenticatedHeader(profile) {
+      const roleMeta = ROLE_META[profile.role] || ROLE_META.student;
+      let navButtons = '';
+
+      if (profile.role === 'student') {
+        navButtons = `
+          <button onclick="state.studentView='dashboard'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.studentView === 'dashboard' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            HRMDO Dashboard
+          </button>
+          <button onclick="state.studentView='certificates'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.studentView === 'certificates' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            My Certificates (${state.certificates.length})
+          </button>
+        `;
+      } else if (profile.role === 'instructor') {
+        navButtons = `
+          <button onclick="state.instructorTab='content'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.instructorTab === 'content' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            Modules &amp; Quizzes (${state.modules.length})
+          </button>
+          <button onclick="state.instructorTab='roster'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.instructorTab === 'roster' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            Quiz Attempts (${state.attempts.length})
+          </button>
+        `;
+      } else if (profile.role === 'admin') {
+        navButtons = `
+          <button onclick="state.adminTab='users'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.adminTab === 'users' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            Role &amp; User Management (${state.profiles.length})
+          </button>
+          <button onclick="state.adminTab='content'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.adminTab === 'content' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            Modules (${state.modules.length})
+          </button>
+          <button onclick="state.adminTab='certificates'; render();"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.adminTab === 'certificates' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            Certificates (${state.certificates.length})
+          </button>
+        `;
+      }
+
+      return `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            ${renderBrandLogoPair('w-9 h-9')}
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-900 text-base">BulSU HRMDO</span>
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${roleMeta.badgeCls}">${roleMeta.label}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 hidden sm:block">${escapeHtml(formatFullName(profile))} · ${escapeHtml(profile.bulsuid)}</p>
+            </div>
+          </div>
+
+          <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">${navButtons}</nav>
+
+          <div class="flex items-center gap-2">
+            <button onclick="openEditProfileModal('${profile.id}')"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200">
+              Edit Profile
+            </button>
+            <button onclick="openChangePasswordModal()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">
+              Change Password
+            </button>
+            <button onclick="logoutUser()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">
+              Sign Out
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudentView(profile) {
+      if (state.studentView === 'video') {
+        const mod = state.modules.find(m => m.id === state.activeModuleId) || state.modules[0];
+        if (!mod) return '';
+        return `
+          <div class="max-w-4xl mx-auto space-y-5 animate-view-enter">
+            <button onclick="state.studentView='dashboard'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">
+              ← Back to Dashboard
+            </button>
+            <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+              <div class="p-6 border-b border-slate-200">
+                <h1 class="text-xl font-bold text-slate-900">${escapeHtml(mod.title)}</h1>
+                <p class="text-xs text-slate-600 mt-1">${escapeHtml(mod.description || '')}</p>
+              </div>
+              <div class="p-6 bg-slate-950">
+                <div class="aspect-video w-full rounded-2xl overflow-hidden">
+                  <iframe class="w-full h-full" src="${escapeHtml(toYoutubeEmbedUrl(mod.youtube_video_id || mod.youtube_url))}" frameborder="0" allowfullscreen></iframe>
+                </div>
+              </div>
+              <div class="p-5 bg-slate-50 flex justify-end">
+                <button onclick="state.studentView='quiz'; render();" class="px-5 py-2.5 bg-rose-900 text-white text-xs font-semibold rounded-xl">
+                  Proceed to Module Quiz →
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.studentView === 'quiz') {
+        const mod = state.modules.find(m => m.id === state.activeModuleId) || state.modules[0];
+        if (!mod) return '';
+        return `
+          <div class="max-w-3xl mx-auto space-y-5 animate-view-enter">
+            <button onclick="state.studentView='video'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">
+              ← Back to Video Lesson
+            </button>
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs">
+              <h1 class="text-xl font-bold text-slate-900">${escapeHtml(mod.title)} — Assessment</h1>
+              <p class="text-xs text-slate-500 mt-1">Passing score required: <strong>${mod.passingpercentage}%</strong></p>
+
+              <form onsubmit="handleQuizSubmit(event, '${mod.id}')" class="space-y-4 mt-5">
+                ${mod.questions.map((q, idx) => `
+                  <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <p class="text-sm font-semibold text-slate-900 mb-3">${idx + 1}. ${escapeHtml(q.questiontext)}</p>
+                    <div class="space-y-2">
+                      ${['A', 'B', 'C', 'D'].map(letter => {
+                        const lowerKey = 'option' + letter.toLowerCase();
+                        return `
+                          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-rose-300 text-sm cursor-pointer">
+                            <input type="radio" name="q_${mod.id}_${idx}" value="${letter}" required />
+                            <span><strong>${letter}.</strong> ${escapeHtml(q[lowerKey])}</span>
+                          </label>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+                <div class="flex justify-end pt-3">
+                  <button type="submit" class="px-6 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl">
+                    Submit Quiz &amp; Claim Certificate
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.studentView === 'certificates') {
+        return `
+          <div class="max-w-5xl mx-auto space-y-5 animate-view-enter">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 flex items-center justify-between">
+              <div>
+                <h1 class="text-xl font-bold text-slate-900">My Earned Certificates (${state.certificates.length})</h1>
+                <p class="text-xs text-slate-500">Issued automatically by Supabase upon passing module quizzes.</p>
+              </div>
+              <button onclick="state.studentView='dashboard'; render();" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">
+                ← Dashboard
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${state.certificates.map(cert => {
+                const mod = state.modules.find(m => m.id === cert.contentid);
+                return `
+                  <div class="bg-white rounded-2xl border border-emerald-200 p-5 card-hover-lift">
+                    <span class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded">${escapeHtml(cert.certificatecode)}</span>
+                    <h3 class="font-bold text-slate-900 mt-2">${escapeHtml(mod ? mod.title : 'HRMDO Module')}</h3>
+                    <p class="text-xs text-slate-500 mt-1">Issued: ${new Date(cert.issuedat).toLocaleDateString()}</p>
+                    <button onclick="openCertModal('${profile.id}', '${cert.contentid}')"
+                      class="w-full mt-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">
+                      View / Print Certificate
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-6 animate-view-enter">
+          <div class="rounded-3xl bg-gradient-to-r from-slate-950 via-rose-950 to-slate-900 text-white p-6 sm:p-8">
+            <h1 class="text-2xl font-bold">${escapeHtml(state.programMeta.title)}</h1>
+            <p class="text-xs sm:text-sm text-rose-100/90 mt-2 max-w-2xl">${escapeHtml(state.programMeta.description)}</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${state.modules.map((mod, idx) => {
+              const cert = state.certificates.find(c => c.contentid === mod.id);
+              return `
+                <article class="bg-white rounded-2xl border ${cert ? 'border-emerald-300' : 'border-slate-200'} p-5 flex flex-col justify-between card-hover-lift">
+                  <div>
+                    <div class="flex items-center justify-between text-xs mb-2">
+                      <span class="font-bold px-2.5 py-0.5 rounded-full ${cert ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-900'}">
+                        ${cert ? '✓ Certified' : 'Module ' + (idx + 1)}
+                      </span>
+                      <span class="text-slate-500">Pass: ${mod.passingpercentage}%</span>
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-base">${escapeHtml(mod.title)}</h3>
+                    <p class="text-xs text-slate-600 mt-2">${escapeHtml(mod.description || '')}</p>
+                  </div>
+
+                  <div class="pt-4 mt-4 border-t border-slate-100 space-y-2">
+                    <div class="grid grid-cols-2 gap-2">
+                      <button onclick="state.activeModuleId='${mod.id}'; state.studentView='video'; render();"
+                        class="py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">▶ Watch Video</button>
+                      <button onclick="state.activeModuleId='${mod.id}'; state.studentView='quiz'; render();"
+                        class="py-2 bg-rose-900 text-white text-xs font-semibold rounded-xl">✎ Take Quiz</button>
+                    </div>
+                    ${cert ? `
+                      <button onclick="openCertModal('${profile.id}', '${mod.id}')"
+                        class="w-full py-2 bg-emerald-600 text-white text-xs font-semibold rounded-xl">
+                        ★ View Certificate (${escapeHtml(cert.certificatecode)})
+                      </button>
+                    ` : ''}
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInstructorOrAdminContentManager() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">HRMDO Curriculum Modules &amp; Questionnaires</h2>
+              <p class="text-xs text-slate-500">Create, edit, or delete records in <code>public.content</code> &amp; <code>public.questionnaire</code>.</p>
+            </div>
+            <button onclick="openAddModuleModal()" class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-lg">
+              + Add Module &amp; Quiz
+            </button>
+          </div>
+          <div class="divide-y divide-slate-100 mt-2">
+            ${state.modules.map((mod, idx) => `
+              <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-100">#${idx + 1}</span>
+                    <h3 class="font-semibold text-slate-900 text-sm">${escapeHtml(mod.title)}</h3>
+                    <span class="text-[11px] px-2 py-0.5 rounded ${mod.is_published ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                      ${mod.is_published ? 'Published' : 'Draft'}
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">${mod.questions.length} Question(s) · Passing: ${mod.passingpercentage}%</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="openEditItemModal('${mod.id}')"
+                    class="px-3 py-1.5 text-xs font-semibold text-rose-900 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg">
+                    Edit
+                  </button>
+                  <button onclick="deleteModuleItem('${mod.id}')"
+                    class="px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-lg">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInstructorView() {
+      if (state.instructorTab === 'roster') {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Quiz Attempts Log (${state.attempts.length})</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <th class="py-2 px-3">User ID</th>
+                    <th class="py-2 px-3">Module</th>
+                    <th class="py-2 px-3">Score</th>
+                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 px-3">Date</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.attempts.map(a => {
+                    const mod = state.modules.find(m => m.id === a.contentid);
+                    return `
+                      <tr>
+                        <td class="py-2.5 px-3 font-mono text-xs">${escapeHtml(a.userid.slice(0, 8))}...</td>
+                        <td class="py-2.5 px-3 font-medium">${escapeHtml(mod ? mod.title : a.contentid)}</td>
+                        <td class="py-2.5 px-3">${a.score}/${a.totalquestions} (${a.percentage}%)</td>
+                        <td class="py-2.5 px-3">
+                          <span class="text-xs font-semibold px-2 py-0.5 rounded ${a.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                            ${a.passed ? 'Passed' : 'Failed'}
+                          </span>
+                        </td>
+                        <td class="py-2.5 px-3 text-xs text-slate-500">${new Date(a.attemptedat).toLocaleString()}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+      return renderInstructorOrAdminContentManager();
+    }
+
+    function renderAdminView() {
+      if (state.adminTab === 'content') return renderInstructorOrAdminContentManager();
+
+      if (state.adminTab === 'certificates') {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Issued Certificates (${state.certificates.length})</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <th class="py-2 px-3">Certificate Code</th>
+                    <th class="py-2 px-3">Recipient</th>
+                    <th class="py-2 px-3">Module</th>
+                    <th class="py-2 px-3">Issued At</th>
+                    <th class="py-2 px-3 text-right">Preview</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.certificates.map(c => {
+                    const prof = state.profiles.find(p => p.id === c.userid);
+                    const mod = state.modules.find(m => m.id === c.contentid);
+                    return `
+                      <tr>
+                        <td class="py-2.5 px-3 font-mono text-xs font-bold text-rose-900">${escapeHtml(c.certificatecode)}</td>
+                        <td class="py-2.5 px-3 font-semibold">${escapeHtml(prof ? formatFullName(prof) : c.userid)}</td>
+                        <td class="py-2.5 px-3 text-xs">${escapeHtml(mod ? mod.title : c.contentid)}</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-500">${new Date(c.issuedat).toLocaleString()}</td>
+                        <td class="py-2.5 px-3 text-right">
+                          <button onclick="openCertModal('${c.userid}', '${c.contentid}')" class="px-3 py-1 text-xs font-semibold bg-slate-100 rounded-lg">
+                            View PDF
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      const filteredUsers = state.profiles.filter(u => {
+        const q = state.userSearch.toLowerCase();
+        const roleOk = state.userRoleFilter === 'ALL' || u.role === state.userRoleFilter;
+        const textOk = !q || formatFullName(u).toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.bulsuid.toLowerCase().includes(q);
+        return roleOk && textOk;
+      });
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Role &amp; User Management (<code>bulsuprofiles</code>)</h2>
+              <p class="text-xs text-slate-500">Promote users to Instructor/Admin, update BulSU IDs/Sections, or remove accounts.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input type="text" value="${escapeHtml(state.userSearch)}" oninput="state.userSearch=this.value; render();"
+                placeholder="Search name, BulSU ID, email..." class="text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+              <select onchange="state.userRoleFilter=this.value; render();" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                <option value="ALL">All Roles</option>
+                <option value="student" ${state.userRoleFilter === 'student' ? 'selected' : ''}>Student</option>
+                <option value="instructor" ${state.userRoleFilter === 'instructor' ? 'selected' : ''}>Instructor</option>
+                <option value="admin" ${state.userRoleFilter === 'admin' ? 'selected' : ''}>Admin</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto mt-4">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th class="py-2.5 px-3">Full Name</th>
+                  <th class="py-2.5 px-3">BulSU ID</th>
+                  <th class="py-2.5 px-3">Section</th>
+                  <th class="py-2.5 px-3">Email</th>
+                  <th class="py-2.5 px-3">Role</th>
+                  <th class="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filteredUsers.map(u => {
+                  const badge = ROLE_META[u.role] || ROLE_META.student;
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-3 px-3 font-semibold text-slate-900">${escapeHtml(formatFullName(u))}</td>
+                      <td class="py-3 px-3 font-mono text-xs">${escapeHtml(u.bulsuid)}</td>
+                      <td class="py-3 px-3 text-xs">${escapeHtml(u.section || '—')}</td>
+                      <td class="py-3 px-3 text-xs text-slate-600">${escapeHtml(u.email)}</td>
+                      <td class="py-3 px-3">
+                        <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badge.badgeCls}">${badge.label}</span>
+                      </td>
+                      <td class="py-3 px-3 text-right space-x-1">
+                        <button onclick="openEditProfileModal('${u.id}')"
+                          class="px-2.5 py-1 text-xs font-semibold text-rose-900 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg">
+                          Edit / Role
+                        </button>
+                        ${u.id !== state.currentProfile.id ? `
+                          <button onclick="deleteProfileRecord('${u.id}', '${escapeHtml(formatFullName(u))}')"
+                            class="px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-lg">
+                            Delete
+                          </button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const header = document.getElementById('app-header');
+      const root = document.getElementById('app-root');
+
+      if (state.loading) return;
+
+      if (state.authView === 'reset_password') {
+        header.innerHTML = renderAuthHeader();
+        root.innerHTML = renderResetPasswordPage();
+        return;
+      }
+
+      if (!state.sessionUser || !state.currentProfile) {
+        header.innerHTML = renderAuthHeader();
+        if (state.authView === 'register') root.innerHTML = renderRegisterPage();
+        else if (state.authView === 'verify_notice') root.innerHTML = renderVerifyNoticePage();
+        else if (state.authView === 'forgot') root.innerHTML = renderForgotPasswordPage();
+        else root.innerHTML = renderLoginPage();
+        return;
+      }
+
+      header.innerHTML = renderAuthenticatedHeader(state.currentProfile);
+
+      if (state.currentProfile.role === 'student') {
+        root.innerHTML = renderStudentView(state.currentProfile);
+      } else if (state.currentProfile.role === 'instructor') {
+        root.innerHTML = renderInstructorView();
+      } else {
+        root.innerHTML = renderAdminView();
+      }
+    }
+  </script>
+</body>
+</html>
