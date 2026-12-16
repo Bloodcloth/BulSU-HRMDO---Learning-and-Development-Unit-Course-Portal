@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bulacan State University Human Resource Management and Development Office - Learning and Development Unit | Course Certification System</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- HTML2Canvas & jsPDF for Client-Side Certificate PDF Generation & Email Attachment -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- Supabase JS v2 SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- YouTube IFrame Player API for Video Completion Tracking -->
@@ -142,9 +145,13 @@
             class="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm">
             Email Certificate
           </button>
+          <button id="cert-download-pdf-btn" onclick="downloadCurrentCertPdf()"
+            class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm">
+            Download PDF
+          </button>
           <button onclick="window.print()"
             class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm">
-            Print / Save PDF
+            Print
           </button>
           <button onclick="closeCertModal()"
             class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium rounded-lg">
@@ -367,6 +374,13 @@
         .replace(/'/g, '&#39;');
     }
 
+    function sanitizeFilename(str) {
+      return String(str || '')
+        .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function sanitizeNameInput(inputEl) {
       inputEl.value = inputEl.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'.-]/g, '');
     }
@@ -507,6 +521,96 @@
       return match ? match[1] : url.trim();
     }
 
+    function populateCertificateTemplateDom(profile, mod, cert) {
+      const fullName = formatFullName(profile);
+      const nameEl = document.getElementById('cert-student-name');
+      nameEl.textContent = fullName;
+      nameEl.style.fontSize = fullName.length > 36 ? '1.35rem' : '1.95rem';
+
+      document.getElementById('cert-student-section').textContent = 'SECTION / UNIT: ' + (profile.section || profile.bulsuid);
+      document.getElementById('cert-citation-line').textContent = state.template.citationLine;
+      document.getElementById('cert-course-title').textContent = mod.title;
+      document.getElementById('cert-program-subtitle').textContent = state.template.programSubtitle;
+      document.getElementById('cert-date').textContent = new Date(cert.issuedat).toLocaleDateString('en-US', {
+        month: 'long', day: 'numeric', year: 'numeric'
+      });
+      document.getElementById('cert-id').textContent = 'ID: ' + cert.certificatecode;
+    }
+
+    async function buildCertificatePdf(profile, mod, cert) {
+      populateCertificateTemplateDom(profile, mod, cert);
+
+      const modal = document.getElementById('cert-modal');
+      const printArea = document.getElementById('certificate-print-area');
+      const wasHidden = modal.classList.contains('hidden');
+
+      if (wasHidden) {
+        modal.style.visibility = 'hidden';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      await document.fonts.ready;
+
+      const canvas = await html2canvas(printArea, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff'
+      });
+
+      if (wasHidden) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        modal.style.visibility = '';
+      }
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
+      return pdf;
+    }
+
+    async function generateCertificatePdfBase64(profile, mod, cert) {
+      const pdf = await buildCertificatePdf(profile, mod, cert);
+      return pdf.output('datauristring').split(',')[1];
+    }
+
+    async function downloadCurrentCertPdf() {
+      if (!activeCertPreview) return;
+      const { userId, contentId } = activeCertPreview;
+      const profile = state.profiles.find(p => p.id === userId) || state.currentProfile;
+      const mod = state.modules.find(m => m.id === contentId);
+      const cert = state.certificates.find(c => c.userid === userId && c.contentid === contentId);
+      if (!profile || !mod || !cert) return;
+
+      const btn = document.getElementById('cert-download-pdf-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
+      }
+
+      try {
+        const pdf = await buildCertificatePdf(profile, mod, cert);
+        const fileName = `${sanitizeFilename(formatFullName(profile))} - ${sanitizeFilename(mod.title)}.pdf`;
+        pdf.save(fileName);
+        showToast('PDF Downloaded', `Saved as "${fileName}".`, 'emerald');
+      } catch (err) {
+        console.error('PDF download error:', err);
+        showToast('PDF Error', err.message || 'Could not generate PDF file.', 'amber');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Download PDF';
+        }
+      }
+    }
+
     async function dispatchCertificateEmail(userId, contentId, scorePercentage, silentToast = false) {
       const profile = state.profiles.find(p => p.id === userId) || state.currentProfile;
       const mod = state.modules.find(m => m.id === contentId);
@@ -516,10 +620,14 @@
 
       const statusEl = document.getElementById('cert-email-status');
       if (statusEl) {
-        statusEl.textContent = `Sending official certificate to ${profile.email}...`;
+        statusEl.textContent = `Generating PDF & sending certificate to ${profile.email}...`;
       }
 
       try {
+        const recipientName = formatFullName(profile);
+        const pdfBase64 = await generateCertificatePdfBase64(profile, mod, cert);
+        const fileName = `${sanitizeFilename(recipientName)} - ${sanitizeFilename(mod.title)}.pdf`;
+
         const { data: sessionData } = await sb.auth.getSession();
         const accessToken = sessionData?.session?.access_token || SUPABASE_ANON_KEY;
 
@@ -532,14 +640,16 @@
           },
           body: JSON.stringify({
             toEmail: profile.email,
-            recipientName: formatFullName(profile),
+            recipientName,
             sectionOrUnit: profile.section || profile.bulsuid,
             bulsuId: profile.bulsuid,
             moduleTitle: mod.title,
             certificateCode: cert.certificatecode,
             issuedAt: cert.issuedat,
             scorePercentage: scorePercentage ?? null,
-            portalUrl: window.location.origin + window.location.pathname
+            portalUrl: window.location.origin + window.location.pathname,
+            certificatePdfBase64: pdfBase64,
+            certificateFileName: fileName
           })
         });
 
@@ -554,10 +664,10 @@
         }
 
         if (statusEl) {
-          statusEl.textContent = `✓ Emailed to ${profile.email} · ID: ${cert.certificatecode}`;
+          statusEl.textContent = `✓ Emailed with PDF attachment to ${profile.email} · ID: ${cert.certificatecode}`;
         }
         if (!silentToast) {
-          showToast('Certificate Emailed!', `Sent immediately to ${profile.email}.`, 'emerald');
+          showToast('Certificate Emailed!', `Attached "${fileName}" and sent to ${profile.email}.`, 'emerald');
         }
         return true;
       } catch (err) {
@@ -1221,7 +1331,7 @@
       await syncBackendData();
 
       if (passed) {
-        showToast('Module Passed (' + percentage + '%)!', 'Generating certificate & emailing ' + state.currentProfile.email + '...', 'emerald');
+        showToast('Module Passed (' + percentage + '%)!', 'Generating PDF certificate & emailing ' + state.currentProfile.email + '...', 'emerald');
         openCertModal(state.currentProfile.id, mod.id);
         await dispatchCertificateEmail(state.currentProfile.id, mod.id, percentage, false);
       } else {
@@ -1428,20 +1538,8 @@
       if (!profile || !mod || !cert) return;
 
       activeCertPreview = { userId, contentId };
+      populateCertificateTemplateDom(profile, mod, cert);
 
-      const fullName = formatFullName(profile);
-      const nameEl = document.getElementById('cert-student-name');
-      nameEl.textContent = fullName;
-      nameEl.style.fontSize = fullName.length > 36 ? '1.35rem' : '1.95rem';
-
-      document.getElementById('cert-student-section').textContent = 'SECTION / UNIT: ' + (profile.section || profile.bulsuid);
-      document.getElementById('cert-citation-line').textContent = state.template.citationLine;
-      document.getElementById('cert-course-title').textContent = mod.title;
-      document.getElementById('cert-program-subtitle').textContent = state.template.programSubtitle;
-      document.getElementById('cert-date').textContent = new Date(cert.issuedat).toLocaleDateString('en-US', {
-        month: 'long', day: 'numeric', year: 'numeric'
-      });
-      document.getElementById('cert-id').textContent = 'ID: ' + cert.certificatecode;
       document.getElementById('cert-email-status').textContent =
         `Verified Credential (${cert.certificatecode}) · Registered to ${profile.email}`;
 
@@ -1923,7 +2021,7 @@
                       <p class="text-xs text-slate-500 mt-1">Issued: ${new Date(cert.issuedat).toLocaleDateString()}</p>
                       <button onclick="openCertModal('${profile.id}', '${cert.contentid}')"
                         class="w-full mt-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">
-                        View / Print Certificate
+                        View / Download / Email Certificate
                       </button>
                     </div>
                   `;
