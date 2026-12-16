@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BulSU HRMDO — Learning and Development Unit Program System</title>
+  <title>Bulacan State University Human Resource Management and Development Office - Learning and Development Unit | Course Certification System</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS v2 SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- YouTube IFrame Player API for Video Completion Tracking -->
+  <script src="https://www.youtube.com/iframe_api"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
@@ -31,7 +33,6 @@
         print-color-adjust: exact !important;
       }
 
-      /* Hide all UI chrome except the certificate modal */
       body > *:not(#cert-modal) {
         display: none !important;
       }
@@ -60,7 +61,6 @@
         background: transparent !important;
       }
 
-      /* Hide modal header toolbar & gray backdrop wrapper */
       #cert-modal-header {
         display: none !important;
       }
@@ -87,7 +87,6 @@
         border: none !important;
       }
 
-      /* Scale typography cleanly for 297mm x 210mm A4 sheet */
       #cert-student-name {
         font-size: 28pt !important;
       }
@@ -101,7 +100,7 @@
         font-size: 17pt !important;
       }
       #cert-program-subtitle {
-        font-size: 10pt !important;
+        font-size: 9pt !important;
       }
       #cert-footer-meta {
         font-size: 9.5pt !important;
@@ -111,7 +110,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
-  <!-- Top Navigation -->
+  <!-- Top Navigation & Sub-Navigation Tab Bar -->
   <header id="app-header" class="bg-white border-b border-slate-200 sticky top-0 z-30"></header>
 
   <!-- Toast Banner -->
@@ -120,9 +119,12 @@
   <!-- Main Workspace -->
   <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
     <div class="flex items-center justify-center py-24">
-      <div class="flex items-center gap-3 text-slate-600 text-sm font-semibold">
-        <span class="w-5 h-5 border-2 border-rose-900 border-t-transparent rounded-full animate-spin"></span>
-        Connecting to BulSU HRMDO Portal...
+      <div class="flex flex-col items-center text-center gap-3 text-slate-600 max-w-md">
+        <span class="w-6 h-6 border-2 border-rose-900 border-t-transparent rounded-full animate-spin"></span>
+        <div class="space-y-0.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-rose-900">Bulacan State University</p>
+          <p class="text-xs sm:text-sm font-semibold text-slate-700">Connecting to Human Resource Management and Development Office - Learning and Development Unit...</p>
+        </div>
       </div>
     </div>
   </main>
@@ -153,7 +155,7 @@
 
       <div id="cert-modal-body" class="p-4 sm:p-6 bg-slate-200 flex justify-center">
         <div id="certificate-print-area" class="w-full max-w-3xl aspect-[1.414/1] bg-white shadow-xl relative overflow-hidden select-none font-['Inter']">
-          <img src="december11final.png" alt="BulSU HRMDO Official Certificate Template"
+          <img src="december11final.png" alt="Bulacan State University Human Resource Management and Development Office - Learning and Development Unit Official Certificate Template"
                class="absolute inset-0 w-full h-full object-fill pointer-events-none" />
 
           <div class="absolute inset-x-[10%] top-[44%] bottom-[17%] z-10 flex flex-col items-center justify-center text-center px-3">
@@ -180,11 +182,11 @@
             </h2>
 
             <!-- Font 2: Inter (Program Subtitle) -->
-            <p id="cert-program-subtitle" class="text-[10px] sm:text-xs font-medium text-slate-700 mt-1">
-              BulSU HRMDO Official Learning &amp; Development Curriculum
+            <p id="cert-program-subtitle" class="text-[9.5px] sm:text-[11px] font-medium text-slate-700 mt-1 max-w-lg leading-tight">
+              Bulacan State University Human Resource Management and Development Office - Learning and Development Unit
             </p>
 
-            <!-- Font 2: Inter (Date & Certificate ID - unified font) -->
+            <!-- Font 2: Inter (Date & Certificate ID) -->
             <p id="cert-footer-meta" class="text-[10px] sm:text-[11px] text-slate-600 mt-2 font-normal tracking-wide">
               Given this <span id="cert-date" class="font-semibold text-slate-800">December 10, 2026</span>
               &nbsp;·&nbsp;
@@ -204,6 +206,7 @@
   <script>
     const SUPABASE_URL = 'https://wuzqnlebjjlmgrycxapw.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1enFubGViampsbWdyeWN4YXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3OTE2NzIsImV4cCI6MjExMjM2NzY3Mn0.Kw-umfn_F-O3Mt_PP5XfGeAdddFmBgBbY1h4Rh9gcKY';
+    const CERTIFICATE_EMAIL_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/send-certificate-email`;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const CURRENT_YEAR = new Date().getFullYear();
@@ -216,13 +219,22 @@
     };
 
     const ROLE_META = {
-      student: { label: 'Student / Trainee', badgeCls: 'bg-rose-50 text-rose-900 border-rose-200' },
+      student: { label: 'Trainee', badgeCls: 'bg-rose-50 text-rose-900 border-rose-200' },
       instructor: { label: 'Instructor / Facilitator', badgeCls: 'bg-amber-50 text-amber-900 border-amber-200' },
-      admin: { label: 'HRMDO Admin', badgeCls: 'bg-slate-900 text-amber-300 border-slate-700' }
+      admin: { label: 'System Admin', badgeCls: 'bg-slate-900 text-amber-300 border-slate-700' }
     };
 
     let editingQuizDraft = null;
-    let activeCertPreview = null; // { userId, contentId }
+    let activeCertPreview = null;
+    let activeYtPlayer = null;
+    let ytApiReady = false;
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiReady = true;
+      if (state.studentView === 'video') {
+        initModuleYoutubePlayer();
+      }
+    };
 
     let state = {
       loading: true,
@@ -232,6 +244,7 @@
       pendingVerificationEmail: '',
       studentView: 'dashboard',
       activeModuleId: null,
+      watchedModuleIds: {},
 
       instructorTab: 'content',
       adminTab: 'users',
@@ -241,12 +254,13 @@
 
       template: {
         citationLine: 'for successfully completing the training module and passing the competency assessment for',
-        programSubtitle: 'BulSU HRMDO Official Learning & Development Curriculum'
+        programSubtitle: 'Bulacan State University Human Resource Management and Development Office - Learning and Development Unit'
       },
 
       programMeta: {
-        title: 'BulSU HRMDO Official Learning & Development Curriculum',
-        description: 'Complete any HRMDO YouTube video lesson and pass its paired competency assessment quiz to immediately earn and receive your official module certificate via email.'
+        eyebrow: 'Bulacan State University',
+        title: 'Human Resource Management and Development Office - Learning and Development Unit',
+        description: 'Watch the full training video lesson to unlock its paired competency assessment quiz, then pass to earn and receive your official certificate via email.'
       },
 
       profiles: [],
@@ -254,6 +268,94 @@
       attempts: [],
       certificates: []
     };
+
+    function getWatchedStorageKey(userId) {
+      return `bulsu_hrmdo_watched_${userId}`;
+    }
+
+    function loadWatchedModules(userId) {
+      if (!userId) return {};
+      try {
+        const raw = localStorage.getItem(getWatchedStorageKey(userId));
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function markModuleVideoCompleted(moduleId) {
+      if (!state.currentProfile || !moduleId) return;
+      if (state.watchedModuleIds[moduleId]) return;
+
+      state.watchedModuleIds[moduleId] = true;
+      try {
+        localStorage.setItem(
+          getWatchedStorageKey(state.currentProfile.id),
+          JSON.stringify(state.watchedModuleIds)
+        );
+      } catch (e) {
+        console.warn('Could not persist watched progress locally:', e);
+      }
+
+      showToast('Video Completed!', 'The module assessment quiz is now unlocked.', 'emerald');
+      render();
+    }
+
+    function isModuleQuizUnlocked(moduleId) {
+      if (!state.currentProfile) return false;
+      if (state.watchedModuleIds[moduleId]) return true;
+      const hasCert = state.certificates.some(c => c.userid === state.currentProfile.id && c.contentid === moduleId);
+      const hasAttempt = state.attempts.some(a => a.userid === state.currentProfile.id && a.contentid === moduleId);
+      return hasCert || hasAttempt;
+    }
+
+    function openModuleQuiz(moduleId) {
+      if (!isModuleQuizUnlocked(moduleId)) {
+        showToast('Video Required', 'Please watch the full video lesson first to unlock the quiz.', 'amber');
+        return;
+      }
+      state.activeModuleId = moduleId;
+      state.studentView = 'quiz';
+      render();
+    }
+
+    function destroyActiveYoutubePlayer() {
+      if (activeYtPlayer && typeof activeYtPlayer.destroy === 'function') {
+        try {
+          activeYtPlayer.destroy();
+        } catch {}
+      }
+      activeYtPlayer = null;
+    }
+
+    function initModuleYoutubePlayer() {
+      const container = document.getElementById('yt-module-player');
+      if (!container) return;
+
+      const videoId = container.getAttribute('data-video-id');
+      const moduleId = container.getAttribute('data-module-id');
+      if (!videoId || !moduleId) return;
+
+      if (ytApiReady && window.YT && window.YT.Player) {
+        destroyActiveYoutubePlayer();
+        activeYtPlayer = new YT.Player('yt-module-player', {
+          videoId: videoId,
+          playerVars: {
+            rel: 0,
+            modestbranding: 1
+          },
+          events: {
+            onStateChange: function (event) {
+              if (event.data === YT.PlayerState.ENDED) {
+                markModuleVideoCompleted(moduleId);
+              }
+            }
+          }
+        });
+      } else {
+        container.innerHTML = `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${escapeHtml(videoId)}?enablejsapi=1&rel=0" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      }
+    }
 
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
@@ -345,13 +447,39 @@
     }
 
     function renderBrandLogoPair(sizeCls) {
-      const cls = sizeCls || 'w-10 h-10';
+      const cls = sizeCls || 'w-14 h-14 sm:w-16 sm:h-16';
       return (
-        '<div class="flex items-center gap-1.5 shrink-0">' +
-          '<img src="' + BRAND_LOGOS.bulsu + '" alt="BulSU Logo" class="' + cls + ' rounded-full object-contain bg-white border border-slate-200 p-0.5 shadow-xs" />' +
-          '<img src="' + BRAND_LOGOS.hrmdo + '" alt="HRMDO Logo" class="' + cls + ' rounded-full object-contain bg-white border border-slate-200 p-0.5 shadow-xs" />' +
+        '<div class="flex items-center gap-2.5 shrink-0">' +
+          '<div class="' + cls + ' rounded-full bg-white border border-slate-200 shadow-xs overflow-hidden flex items-center justify-center shrink-0">' +
+            '<img src="' + BRAND_LOGOS.bulsu + '" alt="Bulacan State University Seal" class="w-full h-full object-contain scale-105" />' +
+          '</div>' +
+          '<div class="' + cls + ' rounded-full bg-white border border-slate-200 shadow-xs overflow-hidden flex items-center justify-center shrink-0">' +
+            '<img src="' + BRAND_LOGOS.hrmdo + '" alt="Human Resource Management and Development Office Logo" class="w-full h-full object-contain scale-105" />' +
+          '</div>' +
         '</div>'
       );
+    }
+
+    function renderOfficeTitleBlock(extraMetaHtml = '') {
+      return `
+        <div class="min-w-0 leading-tight">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-900">
+              Bulacan State University
+            </span>
+            ${extraMetaHtml}
+          </div>
+          <h1 class="font-bold text-slate-900 text-xs sm:text-sm md:text-[15px] leading-snug">
+            Human Resource Management and Development Office
+            <span class="block sm:inline font-semibold text-slate-600 sm:before:content-['—_'] sm:before:text-slate-400">
+              Learning and Development Unit
+            </span>
+          </h1>
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 mt-0.5">
+            Course Certification System
+          </p>
+        </div>
+      `;
     }
 
     function showToast(title, subtitle, tone) {
@@ -371,7 +499,7 @@
         el.style.opacity = '0';
         el.style.transform = 'translateX(20px)';
         setTimeout(() => el.remove(), 300);
-      }, 5000);
+      }, 6000);
     }
 
     function extractYoutubeId(url) {
@@ -379,12 +507,6 @@
       return match ? match[1] : url.trim();
     }
 
-    function toYoutubeEmbedUrl(urlOrId) {
-      const id = extractYoutubeId(urlOrId);
-      return 'https://www.youtube.com/embed/' + id;
-    }
-
-    // Calls Supabase Edge Function 'send-certificate-email' immediately upon course completion
     async function dispatchCertificateEmail(userId, contentId, scorePercentage, silentToast = false) {
       const profile = state.profiles.find(p => p.id === userId) || state.currentProfile;
       const mod = state.modules.find(m => m.id === contentId);
@@ -398,8 +520,17 @@
       }
 
       try {
-        const { data, error } = await sb.functions.invoke('send-certificate-email', {
-          body: {
+        const { data: sessionData } = await sb.auth.getSession();
+        const accessToken = sessionData?.session?.access_token || SUPABASE_ANON_KEY;
+
+        const response = await fetch(CERTIFICATE_EMAIL_FUNCTION_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${accessToken}`
+          },
+          body: JSON.stringify({
             toEmail: profile.email,
             recipientName: formatFullName(profile),
             sectionOrUnit: profile.section || profile.bulsuid,
@@ -409,10 +540,18 @@
             issuedAt: cert.issuedat,
             scorePercentage: scorePercentage ?? null,
             portalUrl: window.location.origin + window.location.pathname
-          }
+          })
         });
 
-        if (error) throw error;
+        let payload = {};
+        try {
+          payload = await response.json();
+        } catch {}
+
+        if (!response.ok) {
+          const errMsg = payload?.error || payload?.message || `HTTP ${response.status} ${response.statusText}`;
+          throw new Error(errMsg);
+        }
 
         if (statusEl) {
           statusEl.textContent = `✓ Emailed to ${profile.email} · ID: ${cert.certificatecode}`;
@@ -423,13 +562,18 @@
         return true;
       } catch (err) {
         console.error('Certificate email dispatch error:', err);
+        const rawMsg = err?.message || 'Unknown network error';
+        const friendlyHint = rawMsg === 'Failed to fetch'
+          ? 'Network/CORS blocked: Open Supabase Edge Functions → send-certificate-email → Details and turn OFF "Enforce JWT Verification".'
+          : rawMsg;
+
         if (statusEl) {
-          statusEl.textContent = `Verified Credential (${cert.certificatecode}) · Email queued for ${profile.email}`;
+          statusEl.textContent = `Verified Credential (${cert.certificatecode}) · Email pending for ${profile.email}`;
         }
         if (!silentToast) {
           showToast(
             'Certificate Issued (Email Service Notice)',
-            'Saved to your account, but Edge Function "send-certificate-email" returned: ' + (err.message || 'Not deployed yet'),
+            friendlyHint,
             'amber'
           );
         }
@@ -454,6 +598,7 @@
     async function syncBackendData() {
       if (!state.sessionUser) {
         state.currentProfile = null;
+        state.watchedModuleIds = {};
         state.profiles = [];
         state.modules = [];
         state.attempts = [];
@@ -472,6 +617,7 @@
 
         if (profErr) throw profErr;
         state.currentProfile = myProfile;
+        state.watchedModuleIds = loadWatchedModules(myProfile.id);
 
         const { data: contentRows, error: contentErr } = await sb
           .from('content')
@@ -497,12 +643,12 @@
         state.attempts = attemptRows || [];
         state.certificates = certRows || [];
 
-        if (myProfile.role === 'admin') {
-          const { data: allProfiles } = await sb
+        if (myProfile.role === 'admin' || myProfile.role === 'instructor') {
+          const { data: visibleProfiles } = await sb
             .from('bulsuprofiles')
             .select('*')
             .order('created_at', { ascending: false });
-          state.profiles = allProfiles || [myProfile];
+          state.profiles = visibleProfiles && visibleProfiles.length > 0 ? visibleProfiles : [myProfile];
         } else {
           state.profiles = [myProfile];
         }
@@ -531,7 +677,9 @@
           await syncBackendData();
         }
       } else if (event === 'SIGNED_OUT') {
+        destroyActiveYoutubePlayer();
         state.currentProfile = null;
+        state.watchedModuleIds = {};
         state.authView = 'login';
         state.loading = false;
         render();
@@ -626,7 +774,7 @@
         showToast('Verification Code Sent', 'Check your inbox (' + email + ') for your 6-digit code.', 'emerald');
         render();
       } else {
-        showToast('Registration Complete!', 'Welcome to BulSU HRMDO Portal.', 'emerald');
+        showToast('Registration Complete!', 'Welcome to the Learning and Development Unit Portal.', 'emerald');
       }
     }
 
@@ -657,7 +805,7 @@
         return;
       }
 
-      showToast('Email Verified!', 'Your BulSU HRMDO account is now active.', 'emerald');
+      showToast('Email Verified!', 'Your Bulacan State University account is now active.', 'emerald');
       if (data.session) {
         state.sessionUser = data.session.user;
         await syncBackendData();
@@ -750,7 +898,7 @@
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
 
       btn.disabled = false;
-      btn.textContent = 'Sign In to HRMDO Dashboard';
+      btn.textContent = 'Sign In to Portal';
 
       if (error) {
         if (error.message.toLowerCase().includes('email not confirmed')) {
@@ -764,47 +912,12 @@
         return;
       }
 
-      showToast('Signed In', 'Welcome back to BulSU HRMDO Portal.', 'emerald');
+      showToast('Signed In', 'Welcome back to the Learning and Development Unit Portal.', 'emerald');
     }
 
     async function logoutUser() {
       await sb.auth.signOut();
       showToast('Signed Out', 'You have been logged out securely.', 'crimson');
-    }
-
-    function openChangePasswordModal() {
-      const p = state.currentProfile;
-      if (!p) return;
-
-      openActionModal(`
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-900">Supabase Auth Security</span>
-          <h3 class="text-lg font-bold text-slate-900 mt-0.5">Change Account Password</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Updating password for <strong>${escapeHtml(p.email)}</strong></p>
-        </div>
-
-        <form onsubmit="handleChangePasswordSubmit(event)" class="space-y-3.5 mt-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
-            <input id="cp-current" type="password" required placeholder="Verify current password"
-              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (Min. 6 characters)</label>
-            <input id="cp-new" type="password" required minlength="6" placeholder="Enter new password"
-              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
-            <input id="cp-confirm" type="password" required minlength="6" placeholder="Re-enter new password"
-              class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <button type="button" onclick="closeActionModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" class="px-4 py-2 text-sm font-semibold bg-rose-900 text-white rounded-lg hover:bg-rose-800">Update Password</button>
-          </div>
-        </form>
-      `);
     }
 
     async function handleChangePasswordSubmit(e) {
@@ -931,8 +1044,8 @@
       `).join('');
 
       openActionModal(`
-        <h3 class="text-lg font-bold text-slate-900">${isNew ? 'Add HRMDO Module & Quiz' : 'Edit HRMDO Module & Quiz'}</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Saves directly to <code>public.content</code> and <code>public.questionnaire</code>.</p>
+        <h3 class="text-lg font-bold text-slate-900">${isNew ? 'Add Training Module & Quiz' : 'Edit Training Module & Quiz'}</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Learning and Development Unit · Saves directly to <code>public.content</code> and <code>public.questionnaire</code>.</p>
         <form onsubmit="handleSaveModuleDraft(event)" class="space-y-3.5 mt-4">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="sm:col-span-2">
@@ -1110,22 +1223,65 @@
       if (passed) {
         showToast('Module Passed (' + percentage + '%)!', 'Generating certificate & emailing ' + state.currentProfile.email + '...', 'emerald');
         openCertModal(state.currentProfile.id, mod.id);
-        // Immediately send certificate to user's email upon completion
         await dispatchCertificateEmail(state.currentProfile.id, mod.id, percentage, false);
       } else {
         showToast('Score: ' + percentage + '% (Need ' + mod.passingpercentage + '%)', 'Review the video lesson and try again.', 'amber');
       }
     }
 
-    function openEditProfileModal(profileId) {
+    function switchProfileModalTab(tabName) {
+      const detailsTabBtn = document.getElementById('tab-btn-details');
+      const passwordTabBtn = document.getElementById('tab-btn-password');
+      const detailsPanel = document.getElementById('panel-profile-details');
+      const passwordPanel = document.getElementById('panel-change-password');
+
+      if (!detailsPanel || !passwordPanel) return;
+
+      if (tabName === 'password') {
+        detailsPanel.classList.add('hidden');
+        passwordPanel.classList.remove('hidden');
+
+        detailsTabBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900';
+        passwordTabBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-rose-900 shadow-xs';
+      } else {
+        passwordPanel.classList.add('hidden');
+        detailsPanel.classList.remove('hidden');
+
+        passwordTabBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900';
+        detailsTabBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-rose-900 shadow-xs';
+      }
+    }
+
+    function openEditProfileModal(profileId, initialTab = 'details') {
       const p = state.profiles.find(x => x.id === profileId) || state.currentProfile;
       if (!p) return;
       const isAdmin = state.currentProfile?.role === 'admin';
+      const isOwnProfile = p.id === state.currentProfile?.id;
 
       openActionModal(`
-        <h3 class="text-lg font-bold text-slate-900">Edit Profile & Role Settings</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Updates <code>public.bulsuprofiles</code> (Letters only for names; max year ${CURRENT_YEAR}).</p>
-        <form onsubmit="handleSaveProfile(event, '${p.id}')" class="space-y-3.5 mt-4">
+        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-900">Account &amp; Security Settings</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-0.5">${escapeHtml(formatFullName(p))}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.email)}</p>
+          </div>
+
+          ${isOwnProfile ? `
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <button type="button" id="tab-btn-details" onclick="switchProfileModalTab('details')"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-rose-900 shadow-xs">
+                Profile Details
+              </button>
+              <button type="button" id="tab-btn-password" onclick="switchProfileModalTab('password')"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">
+                Change Password
+              </button>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Panel 1: Edit Profile Details -->
+        <form id="panel-profile-details" onsubmit="handleSaveProfile(event, '${p.id}')" class="space-y-3.5 mt-4">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
@@ -1175,7 +1331,36 @@
             <button type="submit" class="px-4 py-2 text-sm font-semibold bg-rose-900 text-white rounded-lg hover:bg-rose-800">Save Record</button>
           </div>
         </form>
+
+        <!-- Panel 2: Change Password (Nested inside Edit Profile) -->
+        ${isOwnProfile ? `
+          <form id="panel-change-password" onsubmit="handleChangePasswordSubmit(event)" class="hidden space-y-3.5 mt-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+              <input id="cp-current" type="password" required placeholder="Verify current password"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (Min. 6 characters)</label>
+              <input id="cp-new" type="password" required minlength="6" placeholder="Enter new password"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+              <input id="cp-confirm" type="password" required minlength="6" placeholder="Re-enter new password"
+                class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-800" />
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button type="button" onclick="closeActionModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+              <button type="submit" class="px-4 py-2 text-sm font-semibold bg-rose-900 text-white rounded-lg hover:bg-rose-800">Update Password</button>
+            </div>
+          </form>
+        ` : ''}
       `);
+
+      if (isOwnProfile && initialTab === 'password') {
+        switchProfileModalTab('password');
+      }
     }
 
     async function handleSaveProfile(e, profileId) {
@@ -1223,13 +1408,16 @@
     }
 
     async function deleteProfileRecord(profileId, name) {
-      if (!confirm(`Delete profile for ${name}? Only Admins have RLS delete permission.`)) return;
-      const { error } = await sb.from('bulsuprofiles').delete().eq('id', profileId);
-      if (error) {
-        showToast('Delete Blocked', error.message, 'amber');
-        return;
+      if (!confirm(`Delete account for ${name}? This removes their login and profile record.`)) return;
+      const { error: rpcError } = await sb.rpc('admin_delete_user', { target_user_id: profileId });
+      if (rpcError) {
+        const { error: delError } = await sb.from('bulsuprofiles').delete().eq('id', profileId);
+        if (delError) {
+          showToast('Delete Blocked', delError.message, 'amber');
+          return;
+        }
       }
-      showToast('User Removed', `${name} deleted from bulsuprofiles.`, 'crimson');
+      showToast('User Removed', `${name} deleted from system.`, 'crimson');
       await syncBackendData();
     }
 
@@ -1284,21 +1472,13 @@
 
     function renderAuthHeader() {
       return `
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            ${renderBrandLogoPair('w-10 h-10')}
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-900 text-base sm:text-lg">BulSU HRMDO</span>
-                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-900 border border-rose-200">
-                  L&amp;D Program System
-                </span>
-              </div>
-              <p class="text-[11px] text-slate-500 hidden sm:block">Bulacan State University · Human Resource Management &amp; Development Office</p>
-            </div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5 min-w-0">
+            ${renderBrandLogoPair('w-14 h-14 sm:w-16 sm:h-16')}
+            ${renderOfficeTitleBlock()}
           </div>
 
-          <nav class="flex items-center gap-2">
+          <nav class="flex items-center gap-2 shrink-0 self-end lg:self-center">
             <button onclick="state.authView='login'; render();"
               class="px-4 py-2 rounded-xl text-xs font-semibold ${state.authView === 'login' ? 'bg-rose-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
               Sign In
@@ -1322,7 +1502,7 @@
             <h1 class="text-xl font-bold text-slate-900">Enter 6-Digit Verification Code</h1>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
               We sent a 6-digit code to <strong>${escapeHtml(state.pendingVerificationEmail)}</strong>.
-              Enter it below to activate your BulSU HRMDO account.
+              Enter it below to activate your Learning and Development Unit portal account.
             </p>
 
             <form onsubmit="handleVerifyOtpSubmit(event)" class="space-y-4 pt-2">
@@ -1358,8 +1538,8 @@
       return `
         <div class="max-w-md mx-auto py-6 animate-view-enter">
           <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-            <div class="flex items-center gap-2.5 mb-5">
-              ${renderBrandLogoPair('w-11 h-11')}
+            <div class="flex items-center gap-3.5 mb-5">
+              ${renderBrandLogoPair('w-14 h-14 sm:w-16 sm:h-16')}
               <div>
                 <h1 class="text-xl font-bold text-slate-900">Forgot Password</h1>
                 <p class="text-xs text-slate-500">Receive a password recovery link via email</p>
@@ -1393,8 +1573,8 @@
       return `
         <div class="max-w-md mx-auto py-6 animate-view-enter">
           <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-            <div class="flex items-center gap-2.5 mb-5">
-              ${renderBrandLogoPair('w-11 h-11')}
+            <div class="flex items-center gap-3.5 mb-5">
+              ${renderBrandLogoPair('w-14 h-14 sm:w-16 sm:h-16')}
               <div>
                 <h1 class="text-xl font-bold text-slate-900">Set New Password</h1>
                 <p class="text-xs text-slate-500">Complete your account password recovery</p>
@@ -1426,12 +1606,9 @@
       return `
         <div class="max-w-md mx-auto py-6 animate-view-enter">
           <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-            <div class="flex items-center gap-2.5 mb-5">
-              ${renderBrandLogoPair('w-11 h-11')}
-              <div>
-                <h1 class="text-xl font-bold text-slate-900">Sign In</h1>
-                <p class="text-xs text-slate-500">Authenticate with your verified BulSU email</p>
-              </div>
+            <div class="mb-5">
+              <h1 class="text-xl font-bold text-slate-900">Sign In</h1>
+              <p class="text-xs text-slate-500 mt-0.5">Authenticate with your verified BulSU email</p>
             </div>
 
             <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
@@ -1452,7 +1629,7 @@
               </div>
               <button type="submit"
                 class="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl shadow-sm">
-                Sign In to HRMDO Dashboard
+                Sign In to Portal
               </button>
             </form>
 
@@ -1472,8 +1649,10 @@
         <div class="max-w-2xl mx-auto py-4 animate-view-enter">
           <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="px-8 py-6 bg-gradient-to-r from-rose-950 via-rose-900 to-slate-900 text-white">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">BulSU HRMDO Onboarding</span>
-              <h1 class="text-xl font-bold mt-0.5">Create Account</h1>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                Bulacan State University · Learning and Development Unit
+              </span>
+              <h1 class="text-xl font-bold mt-1">Create Portal Account</h1>
               <p class="text-xs text-rose-100/90 mt-1">A 6-digit verification code will be sent to your email upon registration.</p>
             </div>
 
@@ -1549,76 +1728,80 @@
 
     function renderAuthenticatedHeader(profile) {
       const roleMeta = ROLE_META[profile.role] || ROLE_META.student;
-      let navButtons = '';
+      let subNavTabs = '';
 
       if (profile.role === 'student') {
-        navButtons = `
+        const isDashboardActive = state.studentView !== 'certificates';
+        const isCertsActive = state.studentView === 'certificates';
+        subNavTabs = `
           <button onclick="state.studentView='dashboard'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.studentView === 'dashboard' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
-            HRMDO Dashboard
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${isDashboardActive ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
+            Training Dashboard
           </button>
           <button onclick="state.studentView='certificates'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.studentView === 'certificates' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
-            My Certificates (${state.certificates.length})
+            class="py-3 border-b-2 text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap ${isCertsActive ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
+            <span>My Certificates</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isCertsActive ? 'bg-rose-100 text-rose-900' : 'bg-slate-200 text-slate-700'}">
+              ${state.certificates.length}
+            </span>
           </button>
         `;
       } else if (profile.role === 'instructor') {
-        navButtons = `
+        subNavTabs = `
           <button onclick="state.instructorTab='content'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.instructorTab === 'content' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.instructorTab === 'content' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Modules &amp; Quizzes (${state.modules.length})
           </button>
           <button onclick="state.instructorTab='roster'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.instructorTab === 'roster' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.instructorTab === 'roster' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Quiz Attempts (${state.attempts.length})
           </button>
         `;
       } else if (profile.role === 'admin') {
-        navButtons = `
+        subNavTabs = `
           <button onclick="state.adminTab='users'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.adminTab === 'users' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'users' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Role &amp; User Management (${state.profiles.length})
           </button>
           <button onclick="state.adminTab='content'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.adminTab === 'content' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'content' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Modules (${state.modules.length})
           </button>
           <button onclick="state.adminTab='certificates'; render();"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.adminTab === 'certificates' ? 'bg-white text-rose-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'certificates' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Certificates (${state.certificates.length})
           </button>
         `;
       }
 
       return `
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            ${renderBrandLogoPair('w-9 h-9')}
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-900 text-base">BulSU HRMDO</span>
-                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${roleMeta.badgeCls}">${roleMeta.label}</span>
-              </div>
-              <p class="text-[11px] text-slate-500 hidden sm:block">${escapeHtml(formatFullName(profile))} · ${escapeHtml(profile.bulsuid)}</p>
-            </div>
+        <!-- Top Brand & Profile Actions Row -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5 min-w-0">
+            ${renderBrandLogoPair('w-14 h-14 sm:w-16 sm:h-16')}
+            ${renderOfficeTitleBlock(`
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${roleMeta.badgeCls}">${roleMeta.label}</span>
+              <span class="text-[11px] text-slate-500 hidden md:inline">· ${escapeHtml(formatFullName(profile))} (${escapeHtml(profile.bulsuid)})</span>
+            `)}
           </div>
 
-          <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">${navButtons}</nav>
-
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 shrink-0 self-end lg:self-center">
             <button onclick="openEditProfileModal('${profile.id}')"
-              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200">
+              class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200">
               Edit Profile
-            </button>
-            <button onclick="openChangePasswordModal()"
-              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">
-              Change Password
             </button>
             <button onclick="logoutUser()"
               class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white">
               Sign Out
             </button>
           </div>
+        </div>
+
+        <!-- Secondary Navigation Tab Bar Below -->
+        <div class="bg-slate-50/90 border-t border-slate-200/80">
+          <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-6 overflow-x-auto">
+            ${subNavTabs}
+          </nav>
         </div>
       `;
     }
@@ -1627,25 +1810,40 @@
       if (state.studentView === 'video') {
         const mod = state.modules.find(m => m.id === state.activeModuleId) || state.modules[0];
         if (!mod) return '';
+        const videoId = extractYoutubeId(mod.youtube_video_id || mod.youtube_url);
+        const unlocked = isModuleQuizUnlocked(mod.id);
+
         return `
           <div class="max-w-4xl mx-auto space-y-5 animate-view-enter">
-            <button onclick="state.studentView='dashboard'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">
+            <button onclick="state.studentView='dashboard'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold">
               ← Back to Dashboard
             </button>
             <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
-              <div class="p-6 border-b border-slate-200">
-                <h1 class="text-xl font-bold text-slate-900">${escapeHtml(mod.title)}</h1>
-                <p class="text-xs text-slate-600 mt-1">${escapeHtml(mod.description || '')}</p>
+              <div class="p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h1 class="text-xl font-bold text-slate-900">${escapeHtml(mod.title)}</h1>
+                  <p class="text-xs text-slate-600 mt-1">${escapeHtml(mod.description || '')}</p>
+                </div>
+                <span class="text-xs font-semibold px-3 py-1 rounded-full ${unlocked ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                  ${unlocked ? '✓ Video Completed · Quiz Unlocked' : 'Watch full video to unlock quiz'}
+                </span>
               </div>
               <div class="p-6 bg-slate-950">
                 <div class="aspect-video w-full rounded-2xl overflow-hidden">
-                  <iframe class="w-full h-full" src="${escapeHtml(toYoutubeEmbedUrl(mod.youtube_video_id || mod.youtube_url))}" frameborder="0" allowfullscreen></iframe>
+                  <div id="yt-module-player" data-video-id="${escapeHtml(videoId)}" data-module-id="${escapeHtml(mod.id)}" class="w-full h-full"></div>
                 </div>
               </div>
-              <div class="p-5 bg-slate-50 flex justify-end">
-                <button onclick="state.studentView='quiz'; render();" class="px-5 py-2.5 bg-rose-900 text-white text-xs font-semibold rounded-xl">
-                  Proceed to Module Quiz →
-                </button>
+              <div class="p-5 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs text-slate-500">
+                  ${unlocked
+                    ? 'You have completed this video lesson. You may now proceed to the module assessment.'
+                    : 'The assessment quiz button will automatically appear once the video finishes playing.'}
+                </p>
+                ${unlocked ? `
+                  <button onclick="openModuleQuiz('${mod.id}')" class="px-5 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-xl shadow-xs">
+                    Proceed to Module Quiz →
+                  </button>
+                ` : ''}
               </div>
             </div>
           </div>
@@ -1655,9 +1853,15 @@
       if (state.studentView === 'quiz') {
         const mod = state.modules.find(m => m.id === state.activeModuleId) || state.modules[0];
         if (!mod) return '';
+
+        if (!isModuleQuizUnlocked(mod.id)) {
+          state.studentView = 'video';
+          return renderStudentView(profile);
+        }
+
         return `
           <div class="max-w-3xl mx-auto space-y-5 animate-view-enter">
-            <button onclick="state.studentView='video'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">
+            <button onclick="state.studentView='video'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold">
               ← Back to Video Lesson
             </button>
             <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs">
@@ -1698,28 +1902,34 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-6 flex items-center justify-between">
               <div>
                 <h1 class="text-xl font-bold text-slate-900">My Earned Certificates (${state.certificates.length})</h1>
-                <p class="text-xs text-slate-500">Issued automatically by Supabase upon passing module quizzes.</p>
+                <p class="text-xs text-slate-500">Issued automatically upon completing module videos and passing quizzes.</p>
               </div>
               <button onclick="state.studentView='dashboard'; render();" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">
                 ← Dashboard
               </button>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              ${state.certificates.map(cert => {
-                const mod = state.modules.find(m => m.id === cert.contentid);
-                return `
-                  <div class="bg-white rounded-2xl border border-emerald-200 p-5 card-hover-lift">
-                    <span class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded">${escapeHtml(cert.certificatecode)}</span>
-                    <h3 class="font-bold text-slate-900 mt-2">${escapeHtml(mod ? mod.title : 'HRMDO Module')}</h3>
-                    <p class="text-xs text-slate-500 mt-1">Issued: ${new Date(cert.issuedat).toLocaleDateString()}</p>
-                    <button onclick="openCertModal('${profile.id}', '${cert.contentid}')"
-                      class="w-full mt-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">
-                      View / Print Certificate
-                    </button>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+            ${state.certificates.length === 0 ? `
+              <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+                No certificates earned yet. Complete a module video and pass its assessment quiz to earn your first certificate.
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${state.certificates.map(cert => {
+                  const mod = state.modules.find(m => m.id === cert.contentid);
+                  return `
+                    <div class="bg-white rounded-2xl border border-emerald-200 p-5 card-hover-lift">
+                      <span class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded">${escapeHtml(cert.certificatecode)}</span>
+                      <h3 class="font-bold text-slate-900 mt-2">${escapeHtml(mod ? mod.title : 'Training Module')}</h3>
+                      <p class="text-xs text-slate-500 mt-1">Issued: ${new Date(cert.issuedat).toLocaleDateString()}</p>
+                      <button onclick="openCertModal('${profile.id}', '${cert.contentid}')"
+                        class="w-full mt-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">
+                        View / Print Certificate
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
           </div>
         `;
       }
@@ -1727,13 +1937,22 @@
       return `
         <div class="space-y-6 animate-view-enter">
           <div class="rounded-3xl bg-gradient-to-r from-slate-950 via-rose-950 to-slate-900 text-white p-6 sm:p-8">
-            <h1 class="text-2xl font-bold">${escapeHtml(state.programMeta.title)}</h1>
-            <p class="text-xs sm:text-sm text-rose-100/90 mt-2 max-w-2xl">${escapeHtml(state.programMeta.description)}</p>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-widest text-amber-300">
+              ${escapeHtml(state.programMeta.eyebrow)}
+            </span>
+            <h1 class="text-lg sm:text-2xl font-bold mt-1 leading-snug max-w-4xl">
+              ${escapeHtml(state.programMeta.title)}
+            </h1>
+            <p class="text-xs sm:text-sm text-rose-100/90 mt-2.5 max-w-3xl leading-relaxed">
+              ${escapeHtml(state.programMeta.description)}
+            </p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             ${state.modules.map((mod, idx) => {
               const cert = state.certificates.find(c => c.contentid === mod.id);
+              const unlocked = isModuleQuizUnlocked(mod.id);
+
               return `
                 <article class="bg-white rounded-2xl border ${cert ? 'border-emerald-300' : 'border-slate-200'} p-5 flex flex-col justify-between card-hover-lift">
                   <div>
@@ -1748,15 +1967,22 @@
                   </div>
 
                   <div class="pt-4 mt-4 border-t border-slate-100 space-y-2">
-                    <div class="grid grid-cols-2 gap-2">
+                    ${unlocked ? `
+                      <div class="grid grid-cols-2 gap-2">
+                        <button onclick="state.activeModuleId='${mod.id}'; state.studentView='video'; render();"
+                          class="py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">▶ Watch Video</button>
+                        <button onclick="openModuleQuiz('${mod.id}')"
+                          class="py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-xl">✎ Take Quiz</button>
+                      </div>
+                    ` : `
                       <button onclick="state.activeModuleId='${mod.id}'; state.studentView='video'; render();"
-                        class="py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">▶ Watch Video</button>
-                      <button onclick="state.activeModuleId='${mod.id}'; state.studentView='quiz'; render();"
-                        class="py-2 bg-rose-900 text-white text-xs font-semibold rounded-xl">✎ Take Quiz</button>
-                    </div>
+                        class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">
+                        ▶ Watch Video to Unlock Quiz
+                      </button>
+                    `}
                     ${cert ? `
                       <button onclick="openCertModal('${profile.id}', '${mod.id}')"
-                        class="w-full py-2 bg-emerald-600 text-white text-xs font-semibold rounded-xl">
+                        class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">
                         ★ View Certificate (${escapeHtml(cert.certificatecode)})
                       </button>
                     ` : ''}
@@ -1774,7 +2000,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h2 class="text-lg font-bold text-slate-900">HRMDO Curriculum Modules &amp; Questionnaires</h2>
+              <h2 class="text-lg font-bold text-slate-900">Learning and Development Unit — Curriculum Modules &amp; Questionnaires</h2>
               <p class="text-xs text-slate-500">Create, edit, or delete records in <code>public.content</code> &amp; <code>public.questionnaire</code>.</p>
             </div>
             <button onclick="openAddModuleModal()" class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-lg">
@@ -1820,7 +2046,7 @@
               <table class="w-full text-left text-sm">
                 <thead>
                   <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th class="py-2 px-3">User ID</th>
+                    <th class="py-2 px-3">User</th>
                     <th class="py-2 px-3">Module</th>
                     <th class="py-2 px-3">Score</th>
                     <th class="py-2 px-3">Status</th>
@@ -1830,9 +2056,10 @@
                 <tbody class="divide-y divide-slate-100">
                   ${state.attempts.map(a => {
                     const mod = state.modules.find(m => m.id === a.contentid);
+                    const prof = state.profiles.find(p => p.id === a.userid);
                     return `
                       <tr>
-                        <td class="py-2.5 px-3 font-mono text-xs">${escapeHtml(a.userid.slice(0, 8))}...</td>
+                        <td class="py-2.5 px-3 text-xs font-semibold">${escapeHtml(prof ? formatFullName(prof) : a.userid.slice(0, 8) + '...')}</td>
                         <td class="py-2.5 px-3 font-medium">${escapeHtml(mod ? mod.title : a.contentid)}</td>
                         <td class="py-2.5 px-3">${a.score}/${a.totalquestions} (${a.percentage}%)</td>
                         <td class="py-2.5 px-3">
@@ -1974,6 +2201,10 @@
 
       if (state.loading) return;
 
+      if (state.studentView !== 'video') {
+        destroyActiveYoutubePlayer();
+      }
+
       if (state.authView === 'reset_password') {
         header.innerHTML = renderAuthHeader();
         root.innerHTML = renderResetPasswordPage();
@@ -1993,6 +2224,9 @@
 
       if (state.currentProfile.role === 'student') {
         root.innerHTML = renderStudentView(state.currentProfile);
+        if (state.studentView === 'video') {
+          initModuleYoutubePlayer();
+        }
       } else if (state.currentProfile.role === 'instructor') {
         root.innerHTML = renderInstructorView();
       } else {
