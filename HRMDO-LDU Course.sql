@@ -1,7 +1,7 @@
 CREATE TABLE public.bulsuprofiles (
     id uuid NOT NULL,
     bulsuid text NOT NULL,
-    role userrole DEFAULT 'student'::userrole NOT NULL,
+    role USER-DEFINED DEFAULT 'student'::userrole NOT NULL,
     surname text NOT NULL,
     firstname text NOT NULL,
     middleinitial text,
@@ -57,41 +57,41 @@ CREATE TABLE public.quizattempts (
     attemptedat timestamp with time zone DEFAULT now() NOT NULL
 );
 
+ALTER TABLE public.bulsuprofiles ADD CONSTRAINT bulsuprofiles_pkey PRIMARY KEY (id);
+
 ALTER TABLE public.bulsuprofiles ADD CONSTRAINT bulsuprofiles_bulsuid_key UNIQUE (bulsuid);
 
 ALTER TABLE public.bulsuprofiles ADD CONSTRAINT bulsuprofiles_email_key UNIQUE (email);
 
 ALTER TABLE public.bulsuprofiles ADD CONSTRAINT bulsuprofiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-ALTER TABLE public.bulsuprofiles ADD CONSTRAINT bulsuprofiles_pkey PRIMARY KEY (id);
+ALTER TABLE public.bulsuprofiles ADD CONSTRAINT chk_valid_bulsu_id_year CHECK (((bulsuid !~ '^(19[0-9]{2}|20[0-9]{2})'::text) OR ((("substring"(bulsuid, '^([0-9]{4})'::text))::integer >= 1904) AND (("substring"(bulsuid, '^([0-9]{4})'::text))::integer <= (EXTRACT(year FROM CURRENT_DATE))::integer))));
 
 ALTER TABLE public.bulsuprofiles ADD CONSTRAINT chk_no_numbers_in_names CHECK (((firstname !~ '[0-9]'::text) AND (surname !~ '[0-9]'::text) AND ((middleinitial IS NULL) OR (middleinitial !~ '[0-9]'::text))));
 
-ALTER TABLE public.bulsuprofiles ADD CONSTRAINT chk_valid_bulsu_id_year CHECK (((bulsuid !~ '^(19[0-9]{2}|20[0-9]{2})'::text) OR ((("substring"(bulsuid, '^([0-9]{4})'::text))::integer >= 1904) AND (("substring"(bulsuid, '^([0-9]{4})'::text))::integer <= (EXTRACT(year FROM CURRENT_DATE))::integer))));
-
-ALTER TABLE public.certificates ADD CONSTRAINT certificates_attemptid_fkey FOREIGN KEY (attemptid) REFERENCES quizattempts(id) ON DELETE CASCADE;
+ALTER TABLE public.certificates ADD CONSTRAINT certificates_pkey PRIMARY KEY (id);
 
 ALTER TABLE public.certificates ADD CONSTRAINT certificates_certificatecode_key UNIQUE (certificatecode);
-
-ALTER TABLE public.certificates ADD CONSTRAINT certificates_contentid_fkey FOREIGN KEY (contentid) REFERENCES content(id) ON DELETE CASCADE;
-
-ALTER TABLE public.certificates ADD CONSTRAINT certificates_pkey PRIMARY KEY (id);
 
 ALTER TABLE public.certificates ADD CONSTRAINT certificates_userid_contentid_key UNIQUE (userid, contentid);
 
 ALTER TABLE public.certificates ADD CONSTRAINT certificates_userid_fkey FOREIGN KEY (userid) REFERENCES bulsuprofiles(id) ON DELETE CASCADE;
 
+ALTER TABLE public.certificates ADD CONSTRAINT certificates_contentid_fkey FOREIGN KEY (contentid) REFERENCES content(id) ON DELETE CASCADE;
+
+ALTER TABLE public.certificates ADD CONSTRAINT certificates_attemptid_fkey FOREIGN KEY (attemptid) REFERENCES quizattempts(id) ON DELETE CASCADE;
+
+ALTER TABLE public.content ADD CONSTRAINT content_pkey PRIMARY KEY (id);
+
 ALTER TABLE public.content ADD CONSTRAINT content_createdby_fkey FOREIGN KEY (createdby) REFERENCES bulsuprofiles(id) ON DELETE SET NULL;
 
 ALTER TABLE public.content ADD CONSTRAINT content_passingpercentage_check CHECK (((passingpercentage >= 1) AND (passingpercentage <= 100)));
 
-ALTER TABLE public.content ADD CONSTRAINT content_pkey PRIMARY KEY (id);
-
 ALTER TABLE public.questionnaire ADD CONSTRAINT questionnaire_contentid_fkey FOREIGN KEY (contentid) REFERENCES content(id) ON DELETE CASCADE;
 
-ALTER TABLE public.questionnaire ADD CONSTRAINT questionnaire_correctoption_check CHECK ((correctoption = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar, 'D'::bpchar])));
-
 ALTER TABLE public.questionnaire ADD CONSTRAINT questionnaire_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.questionnaire ADD CONSTRAINT questionnaire_correctoption_check CHECK ((correctoption = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar, 'D'::bpchar])));
 
 ALTER TABLE public.quizattempts ADD CONSTRAINT quizattempts_contentid_fkey FOREIGN KEY (contentid) REFERENCES content(id) ON DELETE CASCADE;
 
@@ -167,7 +167,7 @@ END;
 $function$
 ;
 
-CREATE TRIGGER quiz_passed AFTER INSERT ON quizattempts FOR EACH ROW EXECUTE FUNCTION auto_issue_certificate();
+CREATE TRIGGER quiz_passed AFTER INSERT ON public.quizattempts FOR EACH ROW EXECUTE FUNCTION auto_issue_certificate();
 
 ALTER TABLE public.bulsuprofiles ENABLE ROW LEVEL SECURITY;
 
@@ -179,24 +179,24 @@ ALTER TABLE public.questionnaire ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.quizattempts ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Authenticated users can read the Quiz" ON public.questionnaire AS PERMISSIVE FOR SELECT TO PUBLIC USING ((auth.role() = 'authenticated'::text));
+CREATE POLICY "Authenticated users can read the Quiz" ON public.questionnaire AS PERMISSIVE FOR SELECT TO public USING ((auth.role() = 'authenticated'::text));
 
-CREATE POLICY "Authenticated users can view content" ON public.content AS PERMISSIVE FOR SELECT TO PUBLIC USING (((is_published = true) OR (get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole]))));
+CREATE POLICY "Authenticated users can view content" ON public.content AS PERMISSIVE FOR SELECT TO public USING (((is_published = true) OR (get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole]))));
 
-CREATE POLICY "Authenticated verification of certificates" ON public.certificates AS PERMISSIVE FOR SELECT TO PUBLIC USING (true);
+CREATE POLICY "Authenticated verification of certificates" ON public.certificates AS PERMISSIVE FOR SELECT TO public USING (true);
 
-CREATE POLICY "Instructors and Admin can manage the Questionnaire" ON public.questionnaire AS PERMISSIVE FOR ALL TO PUBLIC USING ((get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole])));
+CREATE POLICY "Instructors and Admin can manage the Questionnaire" ON public.questionnaire AS PERMISSIVE FOR ALL TO public USING ((get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole])));
 
-CREATE POLICY "Instructors and Admin can modify content" ON public.content AS PERMISSIVE FOR ALL TO PUBLIC USING ((get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole])));
+CREATE POLICY "Instructors and Admin can modify content" ON public.content AS PERMISSIVE FOR ALL TO public USING ((get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole])));
 
-CREATE POLICY "Only Admin can delete" ON public.bulsuprofiles AS PERMISSIVE FOR DELETE TO PUBLIC USING ((get_role() = 'admin'::userrole));
+CREATE POLICY "Only Admin can delete" ON public.bulsuprofiles AS PERMISSIVE FOR DELETE TO public USING ((get_role() = 'admin'::userrole));
 
-CREATE POLICY "Students can submit their own attempts" ON public.quizattempts AS PERMISSIVE FOR INSERT TO PUBLIC WITH CHECK ((auth.uid() = userid));
+CREATE POLICY "Students can submit their own attempts" ON public.quizattempts AS PERMISSIVE FOR INSERT TO public WITH CHECK ((auth.uid() = userid));
 
-CREATE POLICY "System inserts certificate upon passing" ON public.certificates AS PERMISSIVE FOR INSERT TO PUBLIC WITH CHECK ((auth.uid() = userid));
+CREATE POLICY "System inserts certificate upon passing" ON public.certificates AS PERMISSIVE FOR INSERT TO public WITH CHECK ((auth.uid() = userid));
 
-CREATE POLICY "Users can update own info; Admin can update anyone" ON public.bulsuprofiles AS PERMISSIVE FOR UPDATE TO PUBLIC USING (((auth.uid() = id) OR (get_role() = 'admin'::userrole)));
+CREATE POLICY "Users can update own info; Admin can update anyone" ON public.bulsuprofiles AS PERMISSIVE FOR UPDATE TO public USING (((auth.uid() = id) OR (get_role() = 'admin'::userrole)));
 
-CREATE POLICY "Users can view own profile; Instructor view students; Admin vie" ON public.bulsuprofiles AS PERMISSIVE FOR SELECT TO PUBLIC USING (((auth.uid() = id) OR (get_role() = 'admin'::userrole) OR ((get_role() = 'instructor'::userrole) AND (role = 'student'::userrole))));
+CREATE POLICY "Users can view own profile; Instructor view students; Admin vie" ON public.bulsuprofiles AS PERMISSIVE FOR SELECT TO public USING (((auth.uid() = id) OR (get_role() = 'admin'::userrole) OR ((get_role() = 'instructor'::userrole) AND (role = 'student'::userrole))));
 
-CREATE POLICY "Users view own attempts; Instructor/Admin view all" ON public.quizattempts AS PERMISSIVE FOR SELECT TO PUBLIC USING (((auth.uid() = userid) OR (get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole]))));
+CREATE POLICY "Users view own attempts; Instructor/Admin view all" ON public.quizattempts AS PERMISSIVE FOR SELECT TO public USING (((auth.uid() = userid) OR (get_role() = ANY (ARRAY['instructor'::userrole, 'admin'::userrole]))));

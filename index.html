@@ -137,7 +137,7 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 my-auto animate-modal-enter">
       <div id="cert-modal-header" class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="font-bold text-slate-900">Official Certificate of Appreciation</h3>
+          <h3 class="font-bold text-slate-900">Official Certificate of Participation</h3>
           <p id="cert-email-status" class="text-xs text-emerald-700 font-medium mt-0.5"></p>
         </div>
         <div class="flex items-center gap-2">
@@ -169,7 +169,7 @@
             <!-- Font 1: Playfair Display (Recipient Name) -->
             <div id="cert-student-name"
                  class="font-['Playfair_Display'] font-bold text-slate-900 border-b border-slate-400/90 pb-1 px-8 max-w-full break-words leading-tight">
-              Trainee Name
+              Participant Name
             </div>
 
             <!-- Font 2: Inter (Plain Section/Unit without pill/shape) -->
@@ -180,7 +180,7 @@
 
             <!-- Font 2: Inter (Citation) -->
             <p id="cert-citation-line" class="text-[11px] sm:text-xs font-normal text-slate-700 mt-2.5 max-w-xl leading-snug">
-              for successfully completing the training module and passing the competency assessment for
+              for completing the training module, pre-test, and post-test assessment for
             </p>
 
             <!-- Font 1: Playfair Display (Course / Module Title) -->
@@ -195,7 +195,7 @@
 
             <!-- Font 2: Inter (Date & Certificate ID) -->
             <p id="cert-footer-meta" class="text-[10px] sm:text-[11px] text-slate-600 mt-2 font-normal tracking-wide">
-              Given this <span id="cert-date" class="font-semibold text-slate-800">December 10, 2026</span>
+              Given this <span id="cert-date" class="font-semibold text-slate-800">December 17, 2026</span>
               &nbsp;·&nbsp;
               <span id="cert-id" class="font-medium text-slate-600">ID: BULSU-HRMDO-2026-000000</span>
             </p>
@@ -226,9 +226,8 @@
     };
 
     const ROLE_META = {
-      student: { label: 'Trainee', badgeCls: 'bg-rose-50 text-rose-900 border-rose-200' },
-      instructor: { label: 'Instructor / Facilitator', badgeCls: 'bg-amber-50 text-amber-900 border-amber-200' },
-      admin: { label: 'System Admin', badgeCls: 'bg-slate-900 text-amber-300 border-slate-700' }
+      participant: { label: 'Participant', badgeCls: 'bg-rose-50 text-rose-900 border-rose-200' },
+      admin: { label: 'Admin', badgeCls: 'bg-slate-900 text-amber-300 border-slate-700' }
     };
 
     let editingQuizDraft = null;
@@ -238,7 +237,7 @@
 
     window.onYouTubeIframeAPIReady = function () {
       ytApiReady = true;
-      if (state.studentView === 'video') {
+      if (state.participantView === 'video') {
         initModuleYoutubePlayer();
       }
     };
@@ -249,25 +248,26 @@
       currentProfile: null,
       authView: 'login',
       pendingVerificationEmail: '',
-      studentView: 'dashboard',
+      participantView: 'dashboard', // 'dashboard' | 'video' | 'quiz' | 'certificates'
       activeModuleId: null,
+      activeQuizType: 'post_test', // 'pre_test' | 'post_test'
       watchedModuleIds: {},
 
-      instructorTab: 'content',
-      adminTab: 'users',
+      adminTab: 'users', // 'users' | 'content' | 'attempts' | 'certificates'
+      attemptTypeFilter: 'ALL',
       certSearch: '',
       userSearch: '',
       userRoleFilter: 'ALL',
 
       template: {
-        citationLine: 'for successfully completing the training module and passing the competency assessment for',
+        citationLine: 'for completing the training module, pre-test, and post-test assessment for',
         programSubtitle: 'Bulacan State University Human Resource Management and Development Office - Learning and Development Unit'
       },
 
       programMeta: {
         eyebrow: 'Bulacan State University',
         title: 'Human Resource Management and Development Office - Learning and Development Unit',
-        description: 'Watch the full training video lesson to unlock its paired competency assessment quiz, then pass to earn and receive your official certificate via email.'
+        description: 'Take the pre-test, watch the full training video lesson to unlock the post-test, and receive your official certificate upon completion regardless of your score.'
       },
 
       profiles: [],
@@ -304,25 +304,31 @@
         console.warn('Could not persist watched progress locally:', e);
       }
 
-      showToast('Video Completed!', 'The module assessment quiz is now unlocked.', 'emerald');
+      showToast('Video Completed!', 'The Post-Test is now unlocked.', 'emerald');
       render();
     }
 
-    function isModuleQuizUnlocked(moduleId) {
+    // Only post_test completion or local watched flag unlocks the post-test
+    function isPostTestUnlocked(moduleId) {
       if (!state.currentProfile) return false;
       if (state.watchedModuleIds[moduleId]) return true;
       const hasCert = state.certificates.some(c => c.userid === state.currentProfile.id && c.contentid === moduleId);
-      const hasAttempt = state.attempts.some(a => a.userid === state.currentProfile.id && a.contentid === moduleId);
-      return hasCert || hasAttempt;
+      const hasPostAttempt = state.attempts.some(a =>
+        a.userid === state.currentProfile.id &&
+        a.contentid === moduleId &&
+        (a.attempt_type === 'post_test' || !a.attempt_type)
+      );
+      return hasCert || hasPostAttempt;
     }
 
-    function openModuleQuiz(moduleId) {
-      if (!isModuleQuizUnlocked(moduleId)) {
-        showToast('Video Required', 'Please watch the full video lesson first to unlock the quiz.', 'amber');
+    function openModuleQuiz(moduleId, quizType = 'post_test') {
+      if (quizType === 'post_test' && !isPostTestUnlocked(moduleId)) {
+        showToast('Video Required', 'Please watch the full video lesson first to unlock the Post-Test.', 'amber');
         return;
       }
       state.activeModuleId = moduleId;
-      state.studentView = 'quiz';
+      state.activeQuizType = quizType;
+      state.participantView = 'quiz';
       render();
     }
 
@@ -753,7 +759,7 @@
         state.attempts = attemptRows || [];
         state.certificates = certRows || [];
 
-        if (myProfile.role === 'admin' || myProfile.role === 'instructor') {
+        if (myProfile.role === 'admin') {
           const { data: visibleProfiles } = await sb
             .from('bulsuprofiles')
             .select('*')
@@ -829,7 +835,6 @@
       const surname = document.getElementById('reg-surname').value.trim();
       const bulsuid = document.getElementById('reg-bulsuid').value.trim();
       const section = document.getElementById('reg-section').value.trim().toUpperCase();
-      const role = document.getElementById('reg-role').value;
       const email = document.getElementById('reg-email').value.trim();
       const password = document.getElementById('reg-password').value;
 
@@ -858,7 +863,7 @@
             middleInitial: middleinitial || null,
             surname,
             section,
-            role
+            role: 'participant'
           }
         }
       });
@@ -1005,7 +1010,7 @@
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
 
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      const { error } = await sb.auth.signInWithPassword({ email, password });
 
       btn.disabled = false;
       btn.textContent = 'Sign In to Portal';
@@ -1154,7 +1159,7 @@
       `).join('');
 
       openActionModal(`
-        <h3 class="text-lg font-bold text-slate-900">${isNew ? 'Add Training Module & Quiz' : 'Edit Training Module & Quiz'}</h3>
+        <h3 class="text-lg font-bold text-slate-900">${isNew ? 'Add Training Module &amp; Test' : 'Edit Training Module &amp; Test'}</h3>
         <p class="text-xs text-slate-500 mt-0.5">Learning and Development Unit · Saves directly to <code>public.content</code> and <code>public.questionnaire</code>.</p>
         <form onsubmit="handleSaveModuleDraft(event)" class="space-y-3.5 mt-4">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1166,7 +1171,7 @@
                 class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Passing Score (%)</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Passing Benchmark (%)</label>
               <input type="number" min="1" max="100" required value="${d.passingpercentage}"
                 oninput="editingQuizDraft.passingpercentage = Number(this.value)"
                 class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
@@ -1298,9 +1303,12 @@
       const mod = state.modules.find(m => m.id === moduleId);
       if (!mod || !state.currentProfile) return;
 
+      const attemptType = state.activeQuizType || 'post_test';
       const btn = e.submitter;
       btn.disabled = true;
-      btn.textContent = 'Grading & Issuing Certificate...';
+      btn.textContent = attemptType === 'pre_test'
+        ? 'Submitting Pre-Test...'
+        : 'Submitting & Issuing Certificate...';
 
       let correct = 0;
       mod.questions.forEach((qObj, idx) => {
@@ -1309,12 +1317,13 @@
       });
 
       const totalquestions = mod.questions.length;
-      const percentage = Number(((correct / totalquestions) * 100).toFixed(2));
+      const percentage = totalquestions > 0 ? Number(((correct / totalquestions) * 100).toFixed(2)) : 0;
       const passed = percentage >= (mod.passingpercentage || 75);
 
       const { error } = await sb.from('quizattempts').insert({
         userid: state.currentProfile.id,
         contentid: mod.id,
+        attempt_type: attemptType,
         score: correct,
         totalquestions,
         percentage,
@@ -1323,19 +1332,30 @@
 
       if (error) {
         btn.disabled = false;
-        btn.textContent = 'Submit Quiz & Claim Certificate';
+        btn.textContent = attemptType === 'pre_test' ? 'Submit Pre-Test' : 'Submit Post-Test & Claim Certificate';
         showToast('Submission Error', error.message, 'amber');
         return;
       }
 
       await syncBackendData();
 
-      if (passed) {
-        showToast('Module Passed (' + percentage + '%)!', 'Generating PDF certificate & emailing ' + state.currentProfile.email + '...', 'emerald');
+      if (attemptType === 'pre_test') {
+        showToast(
+          `Pre-Test Recorded (${percentage}%)`,
+          'Now watch the full video lesson to unlock the Post-Test.',
+          'emerald'
+        );
+        state.participantView = 'video';
+        render();
+      } else {
+        // Certificate is ALWAYS issued upon completing the post-test, whether passed or failed
+        showToast(
+          `Post-Test Completed (${percentage}% · ${passed ? 'Passed' : 'Recorded'})`,
+          'Generating PDF certificate & emailing ' + state.currentProfile.email + '...',
+          'emerald'
+        );
         openCertModal(state.currentProfile.id, mod.id);
         await dispatchCertificateEmail(state.currentProfile.id, mod.id, percentage, false);
-      } else {
-        showToast('Score: ' + percentage + '% (Need ' + mod.passingpercentage + '%)', 'Review the video lesson and try again.', 'amber');
       }
     }
 
@@ -1428,8 +1448,7 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">System Role</label>
                 <select id="prof-role" class="w-full text-sm font-semibold border border-slate-300 rounded-lg px-3 py-2 bg-white">
-                  <option value="student" ${p.role === 'student' ? 'selected' : ''}>Student</option>
-                  <option value="instructor" ${p.role === 'instructor' ? 'selected' : ''}>Instructor</option>
+                  <option value="participant" ${p.role === 'participant' ? 'selected' : ''}>Participant</option>
                   <option value="admin" ${p.role === 'admin' ? 'selected' : ''}>Admin</option>
                 </select>
               </div>
@@ -1535,7 +1554,10 @@
       const profile = state.profiles.find(p => p.id === userId) || state.currentProfile;
       const mod = state.modules.find(m => m.id === contentId);
       const cert = state.certificates.find(c => c.userid === userId && c.contentid === contentId);
-      if (!profile || !mod || !cert) return;
+      if (!profile || !mod || !cert) {
+        showToast('Certificate Pending', 'No certificate record found yet for this module.', 'amber');
+        return;
+      }
 
       activeCertPreview = { userId, contentId };
       populateCertificateTemplateDom(profile, mod, cert);
@@ -1750,7 +1772,7 @@
               <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
                 Bulacan State University · Learning and Development Unit
               </span>
-              <h1 class="text-xl font-bold mt-1">Create Portal Account</h1>
+              <h1 class="text-xl font-bold mt-1">Create Participant Account</h1>
               <p class="text-xs text-rose-100/90 mt-1">A 6-digit verification code will be sent to your email upon registration.</p>
             </div>
 
@@ -1776,7 +1798,7 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-semibold text-slate-700 mb-1">BulSU ID (Max Year: ${CURRENT_YEAR})</label>
                   <input id="reg-bulsuid" type="text" required placeholder="${CURRENT_YEAR}-100482"
@@ -1787,13 +1809,6 @@
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Section / Unit</label>
                   <input id="reg-section" type="text" required placeholder="BSIT-4A"
                     class="w-full text-sm uppercase border border-slate-300 rounded-xl px-3.5 py-2" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Role</label>
-                  <select id="reg-role" class="w-full text-sm font-semibold border border-slate-300 rounded-xl px-3 py-2 bg-white">
-                    <option value="student">Student / Trainee</option>
-                    <option value="instructor">Instructor / Facilitator</option>
-                  </select>
                 </div>
               </div>
 
@@ -1825,18 +1840,18 @@
     }
 
     function renderAuthenticatedHeader(profile) {
-      const roleMeta = ROLE_META[profile.role] || ROLE_META.student;
+      const roleMeta = ROLE_META[profile.role] || ROLE_META.participant;
       let subNavTabs = '';
 
-      if (profile.role === 'student') {
-        const isDashboardActive = state.studentView !== 'certificates';
-        const isCertsActive = state.studentView === 'certificates';
+      if (profile.role === 'participant') {
+        const isDashboardActive = state.participantView !== 'certificates';
+        const isCertsActive = state.participantView === 'certificates';
         subNavTabs = `
-          <button onclick="state.studentView='dashboard'; render();"
+          <button onclick="state.participantView='dashboard'; render();"
             class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${isDashboardActive ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Training Dashboard
           </button>
-          <button onclick="state.studentView='certificates'; render();"
+          <button onclick="state.participantView='certificates'; render();"
             class="py-3 border-b-2 text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap ${isCertsActive ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             <span>My Certificates</span>
             <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isCertsActive ? 'bg-rose-100 text-rose-900' : 'bg-slate-200 text-slate-700'}">
@@ -1844,26 +1859,19 @@
             </span>
           </button>
         `;
-      } else if (profile.role === 'instructor') {
-        subNavTabs = `
-          <button onclick="state.instructorTab='content'; render();"
-            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.instructorTab === 'content' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
-            Modules &amp; Quizzes (${state.modules.length})
-          </button>
-          <button onclick="state.instructorTab='roster'; render();"
-            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.instructorTab === 'roster' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
-            Quiz Attempts (${state.attempts.length})
-          </button>
-        `;
-      } else if (profile.role === 'admin') {
+      } else {
         subNavTabs = `
           <button onclick="state.adminTab='users'; render();"
             class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'users' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
-            Role &amp; User Management (${state.profiles.length})
+            User Management (${state.profiles.length})
           </button>
           <button onclick="state.adminTab='content'; render();"
             class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'content' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
             Modules (${state.modules.length})
+          </button>
+          <button onclick="state.adminTab='attempts'; render();"
+            class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'attempts' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
+            Pre/Post-Test Attempts (${state.attempts.length})
           </button>
           <button onclick="state.adminTab='certificates'; render();"
             class="py-3 border-b-2 text-xs font-semibold transition-colors whitespace-nowrap ${state.adminTab === 'certificates' ? 'border-rose-900 text-rose-900' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}">
@@ -1904,16 +1912,16 @@
       `;
     }
 
-    function renderStudentView(profile) {
-      if (state.studentView === 'video') {
+    function renderParticipantView(profile) {
+      if (state.participantView === 'video') {
         const mod = state.modules.find(m => m.id === state.activeModuleId) || state.modules[0];
         if (!mod) return '';
         const videoId = extractYoutubeId(mod.youtube_video_id || mod.youtube_url);
-        const unlocked = isModuleQuizUnlocked(mod.id);
+        const postTestUnlocked = isPostTestUnlocked(mod.id);
 
         return `
           <div class="max-w-4xl mx-auto space-y-5 animate-view-enter">
-            <button onclick="state.studentView='dashboard'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold">
+            <button onclick="state.participantView='dashboard'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold">
               ← Back to Dashboard
             </button>
             <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
@@ -1922,8 +1930,8 @@
                   <h1 class="text-xl font-bold text-slate-900">${escapeHtml(mod.title)}</h1>
                   <p class="text-xs text-slate-600 mt-1">${escapeHtml(mod.description || '')}</p>
                 </div>
-                <span class="text-xs font-semibold px-3 py-1 rounded-full ${unlocked ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
-                  ${unlocked ? '✓ Video Completed · Quiz Unlocked' : 'Watch full video to unlock quiz'}
+                <span class="text-xs font-semibold px-3 py-1 rounded-full ${postTestUnlocked ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                  ${postTestUnlocked ? '✓ Video Completed · Post-Test Unlocked' : 'Watch full video to unlock Post-Test'}
                 </span>
               </div>
               <div class="p-6 bg-slate-950">
@@ -1933,38 +1941,53 @@
               </div>
               <div class="p-5 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                 <p class="text-xs text-slate-500">
-                  ${unlocked
-                    ? 'You have completed this video lesson. You may now proceed to the module assessment.'
-                    : 'The assessment quiz button will automatically appear once the video finishes playing.'}
+                  ${postTestUnlocked
+                    ? 'You have completed this video lesson. You may now proceed to the Post-Test to earn your certificate.'
+                    : 'The Post-Test button will automatically appear once the video finishes playing.'}
                 </p>
-                ${unlocked ? `
-                  <button onclick="openModuleQuiz('${mod.id}')" class="px-5 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-xl shadow-xs">
-                    Proceed to Module Quiz →
+                <div class="flex items-center gap-2">
+                  <button onclick="openModuleQuiz('${mod.id}', 'pre_test')" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold rounded-xl">
+                    Take Pre-Test
                   </button>
-                ` : ''}
+                  ${postTestUnlocked ? `
+                    <button onclick="openModuleQuiz('${mod.id}', 'post_test')" class="px-5 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-xl shadow-xs">
+                      Proceed to Post-Test →
+                    </button>
+                  ` : ''}
+                </div>
               </div>
             </div>
           </div>
         `;
       }
 
-      if (state.studentView === 'quiz') {
+      if (state.participantView === 'quiz') {
         const mod = state.modules.find(m => m.id === state.activeModuleId) || state.modules[0];
         if (!mod) return '';
+        const isPreTest = state.activeQuizType === 'pre_test';
 
-        if (!isModuleQuizUnlocked(mod.id)) {
-          state.studentView = 'video';
-          return renderStudentView(profile);
+        if (!isPreTest && !isPostTestUnlocked(mod.id)) {
+          state.participantView = 'video';
+          return renderParticipantView(profile);
         }
 
         return `
           <div class="max-w-3xl mx-auto space-y-5 animate-view-enter">
-            <button onclick="state.studentView='video'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold">
-              ← Back to Video Lesson
+            <button onclick="state.participantView='dashboard'; render();" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold">
+              ← Back to Dashboard
             </button>
             <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs">
-              <h1 class="text-xl font-bold text-slate-900">${escapeHtml(mod.title)} — Assessment</h1>
-              <p class="text-xs text-slate-500 mt-1">Passing score required: <strong>${mod.passingpercentage}%</strong></p>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isPreTest ? 'bg-slate-100 text-slate-700' : 'bg-rose-50 text-rose-900'}">
+                    ${isPreTest ? 'Pre-Test Assessment' : 'Post-Test Assessment'}
+                  </span>
+                  <h1 class="text-xl font-bold text-slate-900 mt-1">${escapeHtml(mod.title)}</h1>
+                </div>
+                <p class="text-xs text-slate-500">
+                  ${isPreTest ? 'Baseline assessment' : 'Certificate awarded upon completion (pass or fail)'}
+                </p>
+              </div>
 
               <form onsubmit="handleQuizSubmit(event, '${mod.id}')" class="space-y-4 mt-5">
                 ${mod.questions.map((q, idx) => `
@@ -1985,7 +2008,7 @@
                 `).join('')}
                 <div class="flex justify-end pt-3">
                   <button type="submit" class="px-6 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-sm font-semibold rounded-xl">
-                    Submit Quiz &amp; Claim Certificate
+                    ${isPreTest ? 'Submit Pre-Test' : 'Submit Post-Test & Claim Certificate'}
                   </button>
                 </div>
               </form>
@@ -1994,21 +2017,21 @@
         `;
       }
 
-      if (state.studentView === 'certificates') {
+      if (state.participantView === 'certificates') {
         return `
           <div class="max-w-5xl mx-auto space-y-5 animate-view-enter">
             <div class="bg-white rounded-2xl border border-slate-200 p-6 flex items-center justify-between">
               <div>
-                <h1 class="text-xl font-bold text-slate-900">My Earned Certificates (${state.certificates.length})</h1>
-                <p class="text-xs text-slate-500">Issued automatically upon completing module videos and passing quizzes.</p>
+                <h1 class="text-xl font-bold text-slate-900">My Certificates (${state.certificates.length})</h1>
+                <p class="text-xs text-slate-500">Issued automatically upon completing module videos and post-tests, regardless of score.</p>
               </div>
-              <button onclick="state.studentView='dashboard'; render();" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">
+              <button onclick="state.participantView='dashboard'; render();" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">
                 ← Dashboard
               </button>
             </div>
             ${state.certificates.length === 0 ? `
               <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-                No certificates earned yet. Complete a module video and pass its assessment quiz to earn your first certificate.
+                No certificates earned yet. Complete a module video and its post-test to receive your certificate.
               </div>
             ` : `
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2049,33 +2072,42 @@
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             ${state.modules.map((mod, idx) => {
               const cert = state.certificates.find(c => c.contentid === mod.id);
-              const unlocked = isModuleQuizUnlocked(mod.id);
+              const postTestUnlocked = isPostTestUnlocked(mod.id);
+              const hasPreTest = state.attempts.some(a => a.contentid === mod.id && a.attempt_type === 'pre_test');
 
               return `
                 <article class="bg-white rounded-2xl border ${cert ? 'border-emerald-300' : 'border-slate-200'} p-5 flex flex-col justify-between card-hover-lift">
                   <div>
                     <div class="flex items-center justify-between text-xs mb-2">
                       <span class="font-bold px-2.5 py-0.5 rounded-full ${cert ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-900'}">
-                        ${cert ? '✓ Certified' : 'Module ' + (idx + 1)}
+                        ${cert ? '✓ Completed' : 'Module ' + (idx + 1)}
                       </span>
-                      <span class="text-slate-500">Pass: ${mod.passingpercentage}%</span>
+                      <span class="text-slate-500">${mod.questions.length} Question(s)</span>
                     </div>
                     <h3 class="font-bold text-slate-900 text-base">${escapeHtml(mod.title)}</h3>
                     <p class="text-xs text-slate-600 mt-2">${escapeHtml(mod.description || '')}</p>
                   </div>
 
                   <div class="pt-4 mt-4 border-t border-slate-100 space-y-2">
-                    ${unlocked ? `
-                      <div class="grid grid-cols-2 gap-2">
-                        <button onclick="state.activeModuleId='${mod.id}'; state.studentView='video'; render();"
-                          class="py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">▶ Watch Video</button>
-                        <button onclick="openModuleQuiz('${mod.id}')"
-                          class="py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-xl">✎ Take Quiz</button>
-                      </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button onclick="openModuleQuiz('${mod.id}', 'pre_test')"
+                        class="py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl">
+                        ${hasPreTest ? '✓ Retake Pre-Test' : '1. Take Pre-Test'}
+                      </button>
+                      <button onclick="state.activeModuleId='${mod.id}'; state.participantView='video'; render();"
+                        class="py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">
+                        2. ▶ Watch Video
+                      </button>
+                    </div>
+                    ${postTestUnlocked ? `
+                      <button onclick="openModuleQuiz('${mod.id}', 'post_test')"
+                        class="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-xl">
+                        3. ✎ Take Post-Test
+                      </button>
                     ` : `
-                      <button onclick="state.activeModuleId='${mod.id}'; state.studentView='video'; render();"
-                        class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">
-                        ▶ Watch Video to Unlock Quiz
+                      <button disabled
+                        class="w-full py-2.5 bg-slate-200 text-slate-500 text-xs font-semibold rounded-xl cursor-not-allowed">
+                        🔒 Watch Video to Unlock Post-Test
                       </button>
                     `}
                     ${cert ? `
@@ -2093,7 +2125,7 @@
       `;
     }
 
-    function renderInstructorOrAdminContentManager() {
+    function renderAdminContentManager() {
       return `
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
@@ -2102,7 +2134,7 @@
               <p class="text-xs text-slate-500">Create, edit, or delete records in <code>public.content</code> &amp; <code>public.questionnaire</code>.</p>
             </div>
             <button onclick="openAddModuleModal()" class="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded-lg">
-              + Add Module &amp; Quiz
+              + Add Module &amp; Test
             </button>
           </div>
           <div class="divide-y divide-slate-100 mt-2">
@@ -2116,7 +2148,7 @@
                       ${mod.is_published ? 'Published' : 'Draft'}
                     </span>
                   </div>
-                  <p class="text-xs text-slate-500 mt-1">${mod.questions.length} Question(s) · Passing: ${mod.passingpercentage}%</p>
+                  <p class="text-xs text-slate-500 mt-1">${mod.questions.length} Question(s) · Benchmark: ${mod.passingpercentage}%</p>
                 </div>
                 <div class="flex items-center gap-2">
                   <button onclick="openEditItemModal('${mod.id}')"
@@ -2135,34 +2167,58 @@
       `;
     }
 
-    function renderInstructorView() {
-      if (state.instructorTab === 'roster') {
+    function renderAdminView() {
+      if (state.adminTab === 'content') return renderAdminContentManager();
+
+      if (state.adminTab === 'attempts') {
+        const filteredAttempts = state.attempts.filter(a => {
+          if (state.attemptTypeFilter === 'ALL') return true;
+          return (a.attempt_type || 'post_test') === state.attemptTypeFilter;
+        });
+
         return `
           <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
-            <h2 class="text-lg font-bold text-slate-900 mb-4">Quiz Attempts Log (${state.attempts.length})</h2>
-            <div class="overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Pre-Test &amp; Post-Test Attempts Monitor (${filteredAttempts.length})</h2>
+                <p class="text-xs text-slate-500">Track participant baseline and final assessment scores across all modules.</p>
+              </div>
+              <select onchange="state.attemptTypeFilter=this.value; render();" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                <option value="ALL" ${state.attemptTypeFilter === 'ALL' ? 'selected' : ''}>All Attempts</option>
+                <option value="pre_test" ${state.attemptTypeFilter === 'pre_test' ? 'selected' : ''}>Pre-Test Only</option>
+                <option value="post_test" ${state.attemptTypeFilter === 'post_test' ? 'selected' : ''}>Post-Test Only</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto mt-4">
               <table class="w-full text-left text-sm">
                 <thead>
                   <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th class="py-2 px-3">User</th>
+                    <th class="py-2 px-3">Participant</th>
                     <th class="py-2 px-3">Module</th>
+                    <th class="py-2 px-3">Test Type</th>
                     <th class="py-2 px-3">Score</th>
-                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 px-3">Result</th>
                     <th class="py-2 px-3">Date</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${state.attempts.map(a => {
+                  ${filteredAttempts.map(a => {
                     const mod = state.modules.find(m => m.id === a.contentid);
                     const prof = state.profiles.find(p => p.id === a.userid);
+                    const isPre = a.attempt_type === 'pre_test';
                     return `
                       <tr>
                         <td class="py-2.5 px-3 text-xs font-semibold">${escapeHtml(prof ? formatFullName(prof) : a.userid.slice(0, 8) + '...')}</td>
                         <td class="py-2.5 px-3 font-medium">${escapeHtml(mod ? mod.title : a.contentid)}</td>
+                        <td class="py-2.5 px-3">
+                          <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${isPre ? 'bg-slate-100 text-slate-700' : 'bg-rose-50 text-rose-900'}">
+                            ${isPre ? 'Pre-Test' : 'Post-Test'}
+                          </span>
+                        </td>
                         <td class="py-2.5 px-3">${a.score}/${a.totalquestions} (${a.percentage}%)</td>
                         <td class="py-2.5 px-3">
                           <span class="text-xs font-semibold px-2 py-0.5 rounded ${a.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
-                            ${a.passed ? 'Passed' : 'Failed'}
+                            ${a.passed ? 'Passed' : 'Completed'}
                           </span>
                         </td>
                         <td class="py-2.5 px-3 text-xs text-slate-500">${new Date(a.attemptedat).toLocaleString()}</td>
@@ -2175,11 +2231,6 @@
           </div>
         `;
       }
-      return renderInstructorOrAdminContentManager();
-    }
-
-    function renderAdminView() {
-      if (state.adminTab === 'content') return renderInstructorOrAdminContentManager();
 
       if (state.adminTab === 'certificates') {
         return `
@@ -2232,16 +2283,15 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs animate-view-enter">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h2 class="text-lg font-bold text-slate-900">Role &amp; User Management (<code>bulsuprofiles</code>)</h2>
-              <p class="text-xs text-slate-500">Promote users to Instructor/Admin, update BulSU IDs/Sections, or remove accounts.</p>
+              <h2 class="text-lg font-bold text-slate-900">User Management (<code>bulsuprofiles</code>)</h2>
+              <p class="text-xs text-slate-500">Manage Participant and Admin accounts, update BulSU IDs/Sections, or remove accounts.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <input type="text" value="${escapeHtml(state.userSearch)}" oninput="state.userSearch=this.value; render();"
                 placeholder="Search name, BulSU ID, email..." class="text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
               <select onchange="state.userRoleFilter=this.value; render();" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
                 <option value="ALL">All Roles</option>
-                <option value="student" ${state.userRoleFilter === 'student' ? 'selected' : ''}>Student</option>
-                <option value="instructor" ${state.userRoleFilter === 'instructor' ? 'selected' : ''}>Instructor</option>
+                <option value="participant" ${state.userRoleFilter === 'participant' ? 'selected' : ''}>Participant</option>
                 <option value="admin" ${state.userRoleFilter === 'admin' ? 'selected' : ''}>Admin</option>
               </select>
             </div>
@@ -2261,7 +2311,7 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${filteredUsers.map(u => {
-                  const badge = ROLE_META[u.role] || ROLE_META.student;
+                  const badge = ROLE_META[u.role] || ROLE_META.participant;
                   return `
                     <tr class="hover:bg-slate-50">
                       <td class="py-3 px-3 font-semibold text-slate-900">${escapeHtml(formatFullName(u))}</td>
@@ -2299,7 +2349,7 @@
 
       if (state.loading) return;
 
-      if (state.studentView !== 'video') {
+      if (state.participantView !== 'video') {
         destroyActiveYoutubePlayer();
       }
 
@@ -2320,13 +2370,11 @@
 
       header.innerHTML = renderAuthenticatedHeader(state.currentProfile);
 
-      if (state.currentProfile.role === 'student') {
-        root.innerHTML = renderStudentView(state.currentProfile);
-        if (state.studentView === 'video') {
+      if (state.currentProfile.role === 'participant') {
+        root.innerHTML = renderParticipantView(state.currentProfile);
+        if (state.participantView === 'video') {
           initModuleYoutubePlayer();
         }
-      } else if (state.currentProfile.role === 'instructor') {
-        root.innerHTML = renderInstructorView();
       } else {
         root.innerHTML = renderAdminView();
       }
